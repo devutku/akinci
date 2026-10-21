@@ -31,6 +31,9 @@ public sealed class AppSettings
     public bool SchedulerStopDownloadsOnTime { get; set; } = true;
 
     public Akinci.Domain.Enums.PostDownloadAction OnCompletionAction { get; set; } = Akinci.Domain.Enums.PostDownloadAction.None;
+
+    // Faz 2: Ağ Kesintisinde Otomatik Yeniden Bağlanma
+    public bool AutoResumeOnReconnect { get; set; } = true;
 }
 
 public sealed class SettingsService

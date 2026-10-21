@@ -37,6 +37,7 @@
         <StreamGeometry x:Key="IconDocument">M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8</StreamGeometry>
         <StreamGeometry x:Key="IconProgram">M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z M4 9h16 M8 6.5v.01 M11 6.5v.01 M14 6.5v.01</StreamGeometry>
         <StreamGeometry x:Key="IconArchive">M21 8v13H3V8 M1 3h22v5H1z M10 12h4</StreamGeometry>
+        <StreamGeometry x:Key="IconLink">M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71</StreamGeometry>
     </Window.Resources>
 
     <Window.Styles>
@@ -469,6 +470,11 @@
                                             <MenuItem Header="İndirme Adresini Kopyala" Command="{Binding CopyUrlCommand}">
                                                 <MenuItem.Icon>
                                                     <PathIcon Data="{StaticResource IconCopy}" Width="12" Height="12" Foreground="#94A3B8" />
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="İndirme Bağlantısını Yenile..." Command="{Binding RefreshUrlCommand}">
+                                                <MenuItem.Icon>
+                                                    <PathIcon Data="{StaticResource IconLink}" Width="12" Height="12" Foreground="#38BDF8" />
                                                 </MenuItem.Icon>
                                             </MenuItem>
                                             <MenuItem Header="SHA-256 Değerini Kopyala" Command="{Binding CopySha256Command}" IsVisible="{Binding HasSha256}">

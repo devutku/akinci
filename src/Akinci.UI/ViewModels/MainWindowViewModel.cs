@@ -4,6 +4,7 @@ using Akinci.Application.UseCases.CreateDownload;
 using Akinci.Application.UseCases.PauseDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.StartDownload;
+using Akinci.Application.UseCases.UpdateDownloadUrl;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
 using Akinci.Domain.ValueObjects;
@@ -20,11 +21,13 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly StartDownloadCommandHandler _startHandler;
     private readonly PauseDownloadCommandHandler _pauseHandler;
     private readonly ResumeDownloadCommandHandler _resumeHandler;
+    private readonly UpdateDownloadUrlCommandHandler? _updateUrlHandler;
     private readonly IDownloadRepository _repository;
     private readonly SettingsService _settingsService;
     private readonly INotificationService? _notificationService;
     private readonly IFileStorageService? _fileStorage;
     private readonly ISystemActionService? _systemAction;
+    private readonly INetworkConnectivityService? _networkService;
 
     [ObservableProperty]
     private bool _hasPendingShutdown;
@@ -33,6 +36,7 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<DownloadItemViewModel> FilteredDownloads { get; } = new();
 
     public Func<DownloadItemViewModel, Task<Views.DeleteDownloadOption>>? ConfirmDeleteHandler { get; set; }
+    public Func<DownloadItemViewModel, Task<string?>>? RequestRefreshUrlHandler { get; set; }
 
     [ObservableProperty]
     private string _selectedFilter = "Tümü";
@@ -95,7 +99,9 @@ public partial class MainWindowViewModel : ObservableObject
         SettingsService settingsService,
         INotificationService? notificationService = null,
         IFileStorageService? fileStorage = null,
-        ISystemActionService? systemAction = null)
+        ISystemActionService? systemAction = null,
+        UpdateDownloadUrlCommandHandler? updateUrlHandler = null,
+        INetworkConnectivityService? networkService = null)
     {
         _createHandler = createHandler;
         _startHandler = startHandler;
@@ -106,6 +112,8 @@ public partial class MainWindowViewModel : ObservableObject
         _notificationService = notificationService;
         _fileStorage = fileStorage;
         _systemAction = systemAction;
+        _updateUrlHandler = updateUrlHandler;
+        _networkService = networkService;
 
         if (_systemAction != null)
         {
@@ -115,10 +123,48 @@ public partial class MainWindowViewModel : ObservableObject
             };
         }
 
+        if (_networkService != null)
+        {
+            _networkService.ConnectivityChanged += OnNetworkConnectivityChanged;
+        }
+
         // Periyodik global hız ve sayaç güncelleme zamanlayıcısı (1 sn)
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (s, e) => UpdateAggregateStatistics();
         timer.Start();
+    }
+
+    private void OnNetworkConnectivityChanged(bool isAvailable)
+    {
+        if (!isAvailable || !_settingsService.Current.AutoResumeOnReconnect)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            var reconnectable = AllDownloads
+                .Where(d => d.Status == DownloadStatus.Failed || d.Status == DownloadStatus.Pending)
+                .ToList();
+
+            if (reconnectable.Count > 0)
+            {
+                _notificationService?.ShowNotification(
+                    "İnternet Bağlantısı Sağlandı",
+                    "Ağ bağlantısı yeniden sağlandı, duraklayan indirmeler devam ettiriliyor.",
+                    NotificationType.Information);
+
+                foreach (var item in reconnectable)
+                {
+                    if (item.Status == DownloadStatus.Failed)
+                    {
+                        item.MarkAsPending();
+                    }
+                }
+
+                ProcessQueue();
+            }
+        });
     }
 
     [RelayCommand]
@@ -151,10 +197,20 @@ public partial class MainWindowViewModel : ObservableObject
 
     private DownloadItemViewModel CreateItemViewModel(DownloadTask task)
     {
-        var itemVm = new DownloadItemViewModel(task, _startHandler, _pauseHandler, _resumeHandler, _repository, _notificationService, _fileStorage);
+        var itemVm = new DownloadItemViewModel(
+            task,
+            _startHandler,
+            _pauseHandler,
+            _resumeHandler,
+            _repository,
+            _notificationService,
+            _fileStorage,
+            _updateUrlHandler);
+
         itemVm.Deleted += OnItemDeleted;
         itemVm.StateChanged += OnItemStateChanged;
         itemVm.ConfirmDeleteHandler = ConfirmDeleteHandler;
+        itemVm.RequestRefreshUrlHandler = RequestRefreshUrlHandler;
         return itemVm;
     }
 

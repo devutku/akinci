@@ -169,6 +169,18 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 📶 Ağ & Kesinti Yönetimi Kartı (Faz 2) -->
+                    <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,4,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="📶 İnternet Kesintisinde Otomatik Devam Et" FontWeight="SemiBold" FontSize="12" Foreground="#38BDF8" />
+                                <TextBlock Text="Ağ veya internet bağlantısı koptuğunda, bağlantı yeniden geldiğinde duraklayan indirmeleri otomatik başlatır."
+                                           FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoResumeOnReconnect}" OnContent="" OffContent="" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
                     <!-- 📋 Akıllı Pano İzleyici Kartı -->
                     <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,4,0,0">
                         <Grid ColumnDefinitions="*,Auto">

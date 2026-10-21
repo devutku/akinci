@@ -195,6 +195,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
             cmd.Transaction = transaction;
             cmd.CommandText = @"
                 UPDATE downloads SET
+                    url = $url,
                     destination_file_path = $destination_file_path,
                     total_bytes = $total_bytes,
                     supports_range = $supports_range,

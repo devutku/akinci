@@ -4,6 +4,7 @@ using Akinci.Application.UseCases.PauseDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.ScanSecurity;
 using Akinci.Application.UseCases.StartDownload;
+using Akinci.Application.UseCases.UpdateDownloadUrl;
 using Akinci.Infrastructure.Adapters;
 using Akinci.Infrastructure.Persistence;
 using Akinci.Infrastructure.Resilience;
@@ -168,8 +169,10 @@ public partial class App : Avalonia.Application
             sp.GetRequiredService<IFileSecurityScanner>(),
             sp.GetRequiredService<IBandwidthThrottler>()));
         services.AddTransient<ScanFileSecurityCommandHandler>();
+        services.AddTransient<UpdateDownloadUrlCommandHandler>();
 
         services.AddSingleton<IPowerManagementService, WindowsPowerManagementService>();
+        services.AddSingleton<INetworkConnectivityService, NetworkConnectivityService>();
         services.AddSingleton<ISystemActionService>(sp => new SystemActionService(() =>
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -202,7 +205,9 @@ public partial class App : Avalonia.Application
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<INotificationService>(),
             sp.GetRequiredService<IFileStorageService>(),
-            sp.GetRequiredService<ISystemActionService>()));
+            sp.GetRequiredService<ISystemActionService>(),
+            sp.GetRequiredService<UpdateDownloadUrlCommandHandler>(),
+            sp.GetRequiredService<INetworkConnectivityService>()));
         services.AddSingleton<IpcServerService>();
     }
 }

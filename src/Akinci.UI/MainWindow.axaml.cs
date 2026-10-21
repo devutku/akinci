@@ -53,6 +53,12 @@ public partial class MainWindow : Window
             return await dialog.ShowDialog<DeleteDownloadOption>(this);
         };
 
+        viewModel.RequestRefreshUrlHandler = async (item) =>
+        {
+            var dialog = new RefreshUrlDialog(item.FileName, item.Url);
+            return await dialog.ShowDialog<string?>(this);
+        };
+
         Loaded += async (s, e) =>
         {
             _notificationService.AttachWindow(this);

@@ -106,6 +106,32 @@ public sealed class DownloadTask
     }
 
     /// <summary>
+    /// Süresi dolan veya yenilenmesi gereken indirme URL'sini (ve varsa oturum bilgilerini) günceller.
+    /// İndirme devam ediyorken URL değiştirilemez (önce duraklatılmalıdır).
+    /// Hata vermiş bir görev güncellendiğinde hata temizlenerek Duraklatıldı durumuna alınır.
+    /// </summary>
+    public void UpdateUrl(DownloadUrl newUrl, DownloadCredentials? credentials = null)
+    {
+        if (Status == DownloadStatus.Downloading)
+        {
+            throw new DomainException("Devam eden bir indirme sırasında URL güncellenemez. Önce indirmeyi duraklatın.");
+        }
+
+        Url = newUrl ?? throw new ArgumentNullException(nameof(newUrl));
+
+        if (credentials != null)
+        {
+            Credentials = credentials;
+        }
+
+        if (Status == DownloadStatus.Failed)
+        {
+            FailureReason = null;
+            Status = DownloadStatus.Paused;
+        }
+    }
+
+    /// <summary>
     /// İndirme tamamlandığında hesaplanan SHA-256 hash değerini atar.
     /// </summary>
     public void SetSha256(string sha256)

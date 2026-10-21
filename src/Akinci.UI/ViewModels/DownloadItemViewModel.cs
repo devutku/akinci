@@ -5,6 +5,7 @@ using Akinci.Application.Ports;
 using Akinci.Application.UseCases.PauseDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.StartDownload;
+using Akinci.Application.UseCases.UpdateDownloadUrl;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
 using Akinci.Domain.ValueObjects;
@@ -21,6 +22,7 @@ public partial class DownloadItemViewModel : ObservableObject
     private readonly StartDownloadCommandHandler _startHandler;
     private readonly PauseDownloadCommandHandler _pauseHandler;
     private readonly ResumeDownloadCommandHandler _resumeHandler;
+    private readonly UpdateDownloadUrlCommandHandler? _updateUrlHandler;
     private readonly IDownloadRepository _repository;
     private readonly INotificationService? _notificationService;
     private readonly IFileStorageService? _fileStorage;
@@ -112,6 +114,8 @@ public partial class DownloadItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isCompleted;
 
+    public Func<DownloadItemViewModel, Task<string?>>? RequestRefreshUrlHandler { get; set; }
+
     public ObservableCollection<ChunkViewModel> Chunks { get; } = new();
 
     public event Action<DownloadItemViewModel>? Deleted;
@@ -124,12 +128,14 @@ public partial class DownloadItemViewModel : ObservableObject
         ResumeDownloadCommandHandler resumeHandler,
         IDownloadRepository repository,
         INotificationService? notificationService = null,
-        IFileStorageService? fileStorage = null)
+        IFileStorageService? fileStorage = null,
+        UpdateDownloadUrlCommandHandler? updateUrlHandler = null)
     {
         Task = task;
         _startHandler = startHandler;
         _pauseHandler = pauseHandler;
         _resumeHandler = resumeHandler;
+        _updateUrlHandler = updateUrlHandler;
         _repository = repository;
         _notificationService = notificationService;
         _fileStorage = fileStorage;
@@ -414,6 +420,49 @@ public partial class DownloadItemViewModel : ObservableObject
         await _repository.UpdateAsync(Task);
         UpdateStatusState(DownloadStatus.Downloading);
         _ = StartDownloadAsync();
+    }
+
+    [RelayCommand]
+    public async Task RefreshUrlAsync()
+    {
+        if (RequestRefreshUrlHandler == null || _updateUrlHandler == null)
+        {
+            return;
+        }
+
+        if (CanPause)
+        {
+            await PauseAsync();
+        }
+
+        var newUrl = await RequestRefreshUrlHandler(this);
+        if (string.IsNullOrWhiteSpace(newUrl))
+        {
+            return;
+        }
+
+        try
+        {
+            await _updateUrlHandler.HandleAsync(new UpdateDownloadUrlCommand(Task.Id, newUrl));
+            OnPropertyChanged(nameof(Url));
+            UpdateStatusState(Task.Status);
+            StateChanged?.Invoke(this);
+
+            _notificationService?.ShowNotification(
+                "Bağlantı Yenilendi",
+                $"{FileName} için indirme adresi güncellendi, indirmeye devam ediliyor.",
+                NotificationType.Success);
+
+            // Yeni bağlantıyla otomatik devam et
+            _ = ResumeAsync();
+        }
+        catch (Exception ex)
+        {
+            _notificationService?.ShowNotification(
+                "Bağlantı Güncellenemedi",
+                ex.Message,
+                NotificationType.Error);
+        }
     }
 
     [RelayCommand]

@@ -1,0 +1,102 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Akinci.UI.Views.RefreshUrlDialog"
+        Title="İndirme Adresini Yenile - AKINCI"
+        Icon="/Assets/akinci.ico"
+        Width="520"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="#0F0F12">
+
+    <Window.Resources>
+        <StreamGeometry x:Key="IconLink">M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71</StreamGeometry>
+        <StreamGeometry x:Key="IconPaste">M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M9 2h6a1 1 0 0 1 1 1v2H8V3a1 1 0 0 1 1-1z</StreamGeometry>
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="Button.primary-action-btn">
+            <Setter Property="Background" Value="#1E3E5B" />
+            <Setter Property="BorderBrush" Value="#38BDF8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#38BDF8" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.primary-action-btn:pointerover">
+            <Setter Property="Background" Value="#254F75" />
+            <Setter Property="Foreground" Value="#F8FAFC" />
+        </Style>
+
+        <Style Selector="Button.quiet-btn">
+            <Setter Property="Background" Value="#18181C" />
+            <Setter Property="BorderBrush" Value="#272730" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#94A3B8" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.quiet-btn:pointerover">
+            <Setter Property="Background" Value="#22222A" />
+            <Setter Property="Foreground" Value="#F8FAFC" />
+        </Style>
+    </Window.Styles>
+
+    <Border Padding="24" Background="#0F0F12">
+        <StackPanel Spacing="16">
+            <!-- Header -->
+            <Grid ColumnDefinitions="Auto,*">
+                <Border Grid.Column="0" Width="38" Height="38" CornerRadius="19"
+                        Background="#0C2B45" BorderBrush="#1E4E79" BorderThickness="1"
+                        Margin="0,0,12,0" VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource IconLink}" Width="16" Height="16" Foreground="#38BDF8"
+                              VerticalAlignment="Center" HorizontalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="İndirme Bağlantısını Yenile (Refresh URL)" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" />
+                    <TextBlock Text="Süresi dolan dosya bağlantısını yenisiyle güncelleyip indirmeye kaldığı yerden devam edin." FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Current File & Expired URL Card -->
+            <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12">
+                <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Grid.Column="0" Text="Dosya:" FontSize="11" FontWeight="SemiBold" Foreground="#64748B" Width="70" />
+                        <TextBlock Grid.Column="1" x:Name="TxtFileName" Text="dosya.rar" FontSize="11" FontWeight="SemiBold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Grid.Column="0" Text="Eski Adres:" FontSize="11" Foreground="#64748B" Width="70" />
+                        <TextBlock Grid.Column="1" x:Name="TxtOldUrl" Text="https://..." FontSize="10" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- New URL Input -->
+            <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="Yeni İndirme Bağlantısı (Direct Download URL):" FontSize="11" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                    <Button Grid.Column="1" Content="Panodan Yapıştır" Click="OnPasteFromClipboardClick"
+                            Background="Transparent" BorderThickness="0" Foreground="#38BDF8" FontSize="11" Cursor="Hand" Padding="0" />
+                </Grid>
+
+                <TextBox x:Name="TxtNewUrl" PlaceholderText="Yeni indirme URL'sini yapıştırın (https://...)"
+                         Height="34" VerticalContentAlignment="Center"
+                         Background="#18181C" Foreground="#F8FAFC" BorderBrush="#272730" CornerRadius="6" Padding="10,0" FontSize="12" />
+
+                <TextBlock x:Name="TxtError" Text="" Foreground="#F87171" FontSize="11" IsVisible="False" Margin="2,0,0,0" />
+            </StackPanel>
+
+            <!-- Action Buttons Footer -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+                <Button Content="İptal" Click="OnCancelClick" Classes="quiet-btn" />
+                <Button Content="Bağlantıyı Güncelle ve Devam Et" Click="OnSaveClick" Classes="primary-action-btn" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

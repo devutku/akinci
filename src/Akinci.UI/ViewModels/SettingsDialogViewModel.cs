@@ -45,6 +45,9 @@ public partial class SettingsDialogViewModel : ObservableObject
     [ObservableProperty]
     private int _selectedCompletionActionIndex;
 
+    [ObservableProperty]
+    private bool _autoResumeOnReconnect;
+
     public SettingsService SettingsService => _settingsService;
 
     public SettingsDialogViewModel(SettingsService settingsService, IBandwidthThrottler? throttler = null)
@@ -65,6 +68,7 @@ public partial class SettingsDialogViewModel : ObservableObject
         _schedulerStopTime = current.SchedulerStopTime ?? "07:00";
         _schedulerStopDownloadsOnTime = current.SchedulerStopDownloadsOnTime;
         _selectedCompletionActionIndex = (int)current.OnCompletionAction;
+        _autoResumeOnReconnect = current.AutoResumeOnReconnect;
     }
 
     public void Save()
@@ -83,6 +87,7 @@ public partial class SettingsDialogViewModel : ObservableObject
         current.SchedulerStopTime = string.IsNullOrWhiteSpace(SchedulerStopTime) ? "07:00" : SchedulerStopTime.Trim();
         current.SchedulerStopDownloadsOnTime = SchedulerStopDownloadsOnTime;
         current.OnCompletionAction = (Akinci.Domain.Enums.PostDownloadAction)SelectedCompletionActionIndex;
+        current.AutoResumeOnReconnect = AutoResumeOnReconnect;
 
         _settingsService.SaveSettings(current);
 
