@@ -4,6 +4,32 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanmaktadır ve bu proje [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uymaktadır.
 
+## [Unreleased]
+
+### ✨ Eklenenler (Added)
+- **Akıllı İndirme Zamanlayıcısı (Download Scheduler - Faz 1):**
+  - Belirlenen saat aralığında (örn. Gece 02:00 - 07:00) indirmelerin otomatik başlatılması ve bitiş saatinde otomatik duraklatılması sağlandı.
+  - `TimeSchedule` domain modeli ile gece yarısını aşan saat dilimleri (overnight schedules) tam desteklendi.
+- **Uyku Engelleme (Prevent Sleep While Downloading - Faz 1):**
+  - İndirmeler aktif olarak sürerken işletim sisteminin (Windows `SetThreadExecutionState`) uyku veya askıya alma moduna geçmesi otomatik olarak engellendi. İndirmeler durduğunda veya bittiğinde sistem uyku politikası serbest bırakılır.
+- **Kapanma Eylemleri & İptal Çubuğu (Post-Download Actions - Faz 1):**
+  - Kuyruktaki tüm indirmeler tamamlandığında otomatik eylem seçeneği: *Hiçbir şey yapma*, *Bilgisayarı Kapat (60sn geri sayımlı)*, *Uyku Moduna Al*, veya *Akıncı'dan Çık*.
+  - Masaüstü arayüzünün üst kısmında kırmızı uyarı çubuğu ve tek tıkla *"Kapatmayı İptal Et"* butonu (`shutdown /a`) entegre edildi.
+- **Süresi Dolan Bağlantıyı Yenileme (Refresh / Update Expired URL - Faz 2):**
+  - Dosya barındırma (Rapidgator, Turbobit, Google Drive vb.) servislerinde süresi dolan veya 403 Forbidden hatası veren indirmeler için sağ tık menüsüne *"İndirme Bağlantısını Yenile..."* seçeneği eklendi.
+  - Özel `RefreshUrlDialog` üzerinden yeni URL girildiğinde mevcut parçalar ve bayt ofsetleri korunarak indirme sıfırlanmadan kaldığı yerden devam ettirilir.
+- **Ağ Kesintisinde Otomatik Yeniden Bağlanma (Auto-Resume on Reconnect - Faz 2):**
+  - İşletim sistemi ağ olaylarını (`NetworkAvailabilityChanged`, `NetworkAddressChanged`) dinleyen `NetworkConnectivityService` eklendi.
+  - Wi-Fi veya internet bağlantısı koptuğunda hata veren indirmeler, bağlantı geri geldiğinde otomatik olarak kuyruğa alınarak devam ettirilir.
+- **Toplu İndirme Deseni Genişletici (Batch Pattern URL Expander - Faz 4):**
+  - Sayı ve harf desenlerini (`[01-50]`, `[1-100]`, `[a-z]`) otomatik genişleten `BatchUrlExpander` eklendi.
+  - Kullanıcılar tek bir şablon URL girerek (`http://site.com/track_[01-20].mp3`) onlarca veya yüzlerce dosyayı aynı anda kuyruğa alabilir.
+- **Tarayıcı Eklentisi Açılır Penceresi (Extension Popup & Link Grabber - Faz 3 & 5):**
+  - Chrome ve Edge araç çubuğu simgesine tıklandığında açılan koyu temalı zarif kontrol penceresi (`popup.html`).
+  - Akıncı masaüstü bağlantı durumu (Yeşil/Kırmızı rozet), otomatik yakalama açma/kapama anahtarı ve aktif sekmedeki tüm dosya bağlantılarını tek tıkla Akıncı'ya aktaran *Link Grabber* aracı eklendi.
+
+---
+
 ## [1.0.2] - 2026-10-21
 
 ### ✨ Eklenenler (Added)
