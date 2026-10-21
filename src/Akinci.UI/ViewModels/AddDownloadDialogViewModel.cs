@@ -64,10 +64,10 @@ public partial class AddDownloadDialogViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(Url)) return [];
 
-        var lines = Url.Split(new[] { '\r', '\n', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var expanded = BatchUrlExpander.Expand(Url, maxItems: 500);
         var result = new List<string>();
 
-        foreach (var line in lines)
+        foreach (var line in expanded)
         {
             if (Uri.TryCreate(line, UriKind.Absolute, out var uri) &&
                 (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == "ftp" || uri.Scheme == "ftps"))

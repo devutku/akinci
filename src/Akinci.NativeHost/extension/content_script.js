@@ -6,6 +6,20 @@
     let currentCopyBadge = null;
     let detectedStreams = new Map();
 
+    let copyPromptEnabled = true;
+    if (chrome.storage && chrome.storage.local) {
+        chrome.storage.local.get(["copyPromptEnabled"], (data) => {
+            if (data && data.copyPromptEnabled !== undefined) {
+                copyPromptEnabled = data.copyPromptEnabled;
+            }
+        });
+        chrome.storage.onChanged.addListener((changes) => {
+            if (changes.copyPromptEnabled) {
+                copyPromptEnabled = changes.copyPromptEnabled.newValue;
+            }
+        });
+    }
+
     let lastPromptedUrl = null;
     let lastPromptedTime = 0;
 
@@ -145,7 +159,7 @@
     }
 
     function handleDetectedCopiedUrl(url) {
-        if (!isValidDownloadUrl(url)) return;
+        if (!copyPromptEnabled || !isValidDownloadUrl(url)) return;
 
         url = url.trim();
 
