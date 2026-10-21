@@ -24,6 +24,10 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly SettingsService _settingsService;
     private readonly INotificationService? _notificationService;
     private readonly IFileStorageService? _fileStorage;
+    private readonly ISystemActionService? _systemAction;
+
+    [ObservableProperty]
+    private bool _hasPendingShutdown;
 
     public ObservableCollection<DownloadItemViewModel> AllDownloads { get; } = new();
     public ObservableCollection<DownloadItemViewModel> FilteredDownloads { get; } = new();
@@ -90,7 +94,8 @@ public partial class MainWindowViewModel : ObservableObject
         IDownloadRepository repository,
         SettingsService settingsService,
         INotificationService? notificationService = null,
-        IFileStorageService? fileStorage = null)
+        IFileStorageService? fileStorage = null,
+        ISystemActionService? systemAction = null)
     {
         _createHandler = createHandler;
         _startHandler = startHandler;
@@ -100,11 +105,31 @@ public partial class MainWindowViewModel : ObservableObject
         _settingsService = settingsService;
         _notificationService = notificationService;
         _fileStorage = fileStorage;
+        _systemAction = systemAction;
+
+        if (_systemAction != null)
+        {
+            _systemAction.ShutdownStateChanged += (pending) =>
+            {
+                Dispatcher.UIThread.Post(() => HasPendingShutdown = pending);
+            };
+        }
 
         // Periyodik global hız ve sayaç güncelleme zamanlayıcısı (1 sn)
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (s, e) => UpdateAggregateStatistics();
         timer.Start();
+    }
+
+    [RelayCommand]
+    public void CancelShutdown()
+    {
+        _systemAction?.CancelPendingShutdown();
+        HasPendingShutdown = false;
+        _notificationService?.ShowNotification(
+            "Kapatma İptal Edildi",
+            "Bilgisayarı kapatma geri sayımı başarıyla iptal edildi.",
+            NotificationType.Information);
     }
 
     public async Task InitializeAsync()

@@ -5,8 +5,8 @@
         x:DataType="vm:SettingsDialogViewModel"
         Title="Ayarlar - AKINCI"
         Icon="/Assets/akinci.ico"
-        Width="580"
-        SizeToContent="Height"
+        Width="600"
+        Height="720"
         WindowStartupLocation="CenterOwner"
         CanResize="False"
         Background="#0F0F12">
@@ -29,6 +29,14 @@
         <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
             <Setter Property="BorderBrush" Value="#38BDF8" />
         </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#18181C" />
+            <Setter Property="Foreground" Value="#F8FAFC" />
+            <Setter Property="BorderBrush" Value="#272730" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
         <Style Selector="Button.quiet-btn">
             <Setter Property="Background" Value="#272730" />
             <Setter Property="Foreground" Value="#F8FAFC" />
@@ -50,9 +58,9 @@
             <Setter Property="Background" Value="#38BDF8" />
             <Setter Property="Foreground" Value="#0F172A" />
             <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="Padding" Value="16,7" />
+            <Setter Property="Padding" Value="18,7" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Transitions">
                 <Transitions>
@@ -74,87 +82,146 @@
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="Uygulama Ayarları" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" />
-                    <TextBlock Text="İndirme tercihlerinizi ve VirusTotal entegrasyonunu yapılandırın." FontSize="11" Foreground="#64748B" />
+                    <TextBlock Text="İndirme tercihlerinizi, zamanlayıcıyı ve sistem entegrasyonlarını yapılandırın." FontSize="11" Foreground="#64748B" />
                 </StackPanel>
             </Grid>
 
-            <!-- Form Content (No Scrollbar, Clean Fit) -->
-            <StackPanel Grid.Row="1" Spacing="6">
-                <TextBlock Text="Varsayılan Kayıt Dizini" Classes="label" />
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBox Grid.Column="0" Text="{Binding DefaultDirectory}" Margin="0,0,8,0" />
-                    <Button Grid.Column="1" Content="Seç..." Click="OnBrowseFolderClick" Classes="quiet-btn" Padding="12,7" />
-                </Grid>
-
-                <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
-                    <TextBlock Grid.Column="0" Text="Varsayılan Bağlantı / Parça Sayısı" Classes="label" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{Binding DefaultConnections}" FontWeight="Bold" Foreground="#38BDF8" FontSize="13" VerticalAlignment="Center" />
-                </Grid>
-                <Slider Minimum="1" Maximum="32" Value="{Binding DefaultConnections}" IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,2,0,4" />
-
-                <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                    <TextBlock Grid.Column="0" Text="Kuyruk: Eşzamanlı Maksimum Aktif İndirme" Classes="label" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{Binding MaxConcurrentDownloads}" FontWeight="Bold" Foreground="#38BDF8" FontSize="13" VerticalAlignment="Center" />
-                </Grid>
-                <Slider Minimum="1" Maximum="10" Value="{Binding MaxConcurrentDownloads}" IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,2,0,4" />
-
-                <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                    <TextBlock Grid.Column="0" Text="Küresel Hız Sınırı (KB/s - 0 = Sınırsız)" Classes="label" VerticalAlignment="Center" />
-                </Grid>
-                <TextBox Text="{Binding SpeedLimitKbps}" PlaceholderText="Örn: 2048 (2 MB/s) veya 0 (Sınırsız)" />
-
-                <!-- Akıllı Pano İzleyici Kartı -->
-                <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,6,0,0">
+            <!-- Scrollable Form Content -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                <StackPanel Spacing="8">
+                    <!-- Temel İndirme Ayarları -->
+                    <TextBlock Text="Varsayılan Kayıt Dizini" Classes="label" />
                     <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="📋 Akıllı Pano İzleyici" FontWeight="SemiBold" FontSize="12" Foreground="#38BDF8" />
-                            <TextBlock Text="Akıncı açık ve odaktayken panoya kopyalanan indirme bağlantılarını algılar."
-                                       FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableClipboardMonitor}" OnContent="" OffContent="" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="0" Text="{Binding DefaultDirectory}" Margin="0,0,8,0" />
+                        <Button Grid.Column="1" Content="Seç..." Click="OnBrowseFolderClick" Classes="quiet-btn" Padding="12,7" />
                     </Grid>
-                </Border>
 
-                <!-- VirusTotal Kartı (Strict Monochrome) -->
-                <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,6,0,0">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="🛡 VirusTotal API Entegrasyonu" FontWeight="SemiBold" FontSize="12" Foreground="#34D399" />
-                        <TextBlock Text="İndirilen dosyaların 70+ antivirüs motoru ile taranması için API anahtarınızı girin."
-                                   FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
-                        <TextBox Text="{Binding VirusTotalApiKey}" PasswordChar="●" PlaceholderText="VirusTotal API Key (64 karakter)" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Tarayıcı Entegrasyonu Kartı -->
-                <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,6,0,0">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="🌐 Chrome &amp; Edge İndirme Eklentisi" FontWeight="SemiBold" FontSize="12" Foreground="#38BDF8" />
-                            <TextBlock Text="İndirmeleri otomatik yakalayan tarayıcı eklentisini kurun veya yeniden yapılandırın."
-                                       FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Grid.Column="1" Content="Eklentiyi Kur..." Click="OnInstallExtensionClick" Classes="quiet-btn" Padding="12,7" Margin="8,0,0,0" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                        <TextBlock Grid.Column="0" Text="Varsayılan Bağlantı / Parça Sayısı" Classes="label" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding DefaultConnections}" FontWeight="Bold" Foreground="#38BDF8" FontSize="13" VerticalAlignment="Center" />
                     </Grid>
-                </Border>
+                    <Slider Minimum="1" Maximum="32" Value="{Binding DefaultConnections}" IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,2,0,4" />
 
-                <!-- Akıncı Hakkında & Hero Banner Card -->
-                <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,6,0,0">
-                    <Grid RowDefinitions="Auto,Auto">
-                        <Border Grid.Row="0" CornerRadius="4" ClipToBounds="True" Height="100" Margin="0,0,0,8">
-                            <Image Source="/Assets/akinci-banner.jpg" Stretch="UniformToFill" />
-                        </Border>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                        <TextBlock Grid.Column="0" Text="Kuyruk: Eşzamanlı Maksimum Aktif İndirme" Classes="label" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaxConcurrentDownloads}" FontWeight="Bold" Foreground="#38BDF8" FontSize="13" VerticalAlignment="Center" />
+                    </Grid>
+                    <Slider Minimum="1" Maximum="10" Value="{Binding MaxConcurrentDownloads}" IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,2,0,4" />
 
-                        <StackPanel Grid.Row="1" Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                        <TextBlock Grid.Column="0" Text="Küresel Hız Sınırı (KB/s - 0 = Sınırsız)" Classes="label" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBox Text="{Binding SpeedLimitKbps}" PlaceholderText="Örn: 2048 (2 MB/s) veya 0 (Sınırsız)" />
+
+                    <!-- ⚡ Güç & Uyku Yönetimi Kartı -->
+                    <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,4,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="⚡ Güç &amp; Uyku Yönetimi" FontWeight="SemiBold" FontSize="12" Foreground="#F59E0B" />
+                                <TextBlock Text="İndirmeler devam ederken bilgisayarın otomatik uyku moduna geçmesini engeller."
+                                           FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding PreventSleepWhileDownloading}" OnContent="" OffContent="" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- ⏰ Akıllı Zamanlayıcı & Kapanma Eylemleri Kartı -->
+                    <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,4,0,0">
+                        <StackPanel Spacing="8">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Text="AKINCI İndirme Motoru v1.0.1" FontWeight="SemiBold" FontSize="12" Foreground="#F8FAFC" />
-                                <TextBlock Grid.Column="1" Text=".NET 10 • Clean Core" FontSize="10" FontWeight="SemiBold" Foreground="#38BDF8" />
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="⏰ Akıllı Zamanlayıcı (Scheduler)" FontWeight="SemiBold" FontSize="12" Foreground="#38BDF8" />
+                                    <TextBlock Text="Belirlenen saat aralığında indirmeleri otomatik başlatır veya duraklatır."
+                                               FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding SchedulerEnabled}" OnContent="" OffContent="" Margin="8,0,0,0" VerticalAlignment="Center" />
                             </Grid>
-                            <TextBlock Text="Katı Clean Core mimarisi, SocketsHttpHandler, FluentFTP, SQLite WAL persistence ve VirusTotal v3 analizi."
-                                       FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+
+                            <!-- Zamanlayıcı Ayrıntıları (Yalnızca Etkinken) -->
+                            <StackPanel Spacing="8" IsVisible="{Binding SchedulerEnabled}" Margin="0,4,0,0">
+                                <Grid ColumnDefinitions="*,12,*">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="Başlangıç Saati (SS:dd)" FontSize="11" Foreground="#94A3B8" />
+                                        <TextBox Text="{Binding SchedulerStartTime}" PlaceholderText="02:00" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="2">
+                                        <TextBlock Text="Bitiş Saati (SS:dd)" FontSize="11" Foreground="#94A3B8" />
+                                        <TextBox Text="{Binding SchedulerStopTime}" PlaceholderText="07:00" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <CheckBox IsChecked="{Binding SchedulerStopDownloadsOnTime}" Margin="0,2,0,0">
+                                    <TextBlock Text="Bitiş saatine ulaşıldığında indirmeleri otomatik duraklat" FontSize="11" Foreground="#94A3B8" />
+                                </CheckBox>
+                            </StackPanel>
+
+                            <!-- Kuyruk Tamamlandığında Eylem -->
+                            <Border Height="1" Background="#22222A" Margin="0,4,0,4" />
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="🏁 Tüm İndirmeler Tamamlandığında:" FontWeight="SemiBold" FontSize="11" Foreground="#F8FAFC" />
+                                <ComboBox SelectedIndex="{Binding SelectedCompletionActionIndex}" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="Hiçbir şey yapma (Varsayılan)" />
+                                    <ComboBoxItem Content="Bilgisayarı Kapat (60sn İptal Süreli)" />
+                                    <ComboBoxItem Content="Bilgisayarı Uyku Moduna Al" />
+                                    <ComboBoxItem Content="Akıncı Uygulamasını Kapat" />
+                                </ComboBox>
+                            </StackPanel>
                         </StackPanel>
-                    </Grid>
-                </Border>
-            </StackPanel>
+                    </Border>
+
+                    <!-- 📋 Akıllı Pano İzleyici Kartı -->
+                    <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,4,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="📋 Akıllı Pano İzleyici" FontWeight="SemiBold" FontSize="12" Foreground="#38BDF8" />
+                                <TextBlock Text="Akıncı açık ve odaktayken panoya kopyalanan indirme bağlantılarını algılar."
+                                           FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableClipboardMonitor}" OnContent="" OffContent="" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 🛡 VirusTotal Kartı -->
+                    <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,4,0,0">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="🛡 VirusTotal API Entegrasyonu" FontWeight="SemiBold" FontSize="12" Foreground="#34D399" />
+                            <TextBlock Text="İndirilen dosyaların 70+ antivirüs motoru ile taranması için API anahtarınızı girin."
+                                       FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+                            <TextBox Text="{Binding VirusTotalApiKey}" PasswordChar="●" PlaceholderText="VirusTotal API Key (64 karakter)" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 🌐 Tarayıcı Entegrasyonu Kartı -->
+                    <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,4,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="🌐 Chrome &amp; Edge İndirme Eklentisi" FontWeight="SemiBold" FontSize="12" Foreground="#38BDF8" />
+                                <TextBlock Text="İndirmeleri otomatik yakalayan tarayıcı eklentisini kurun veya yeniden yapılandırın."
+                                           FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Eklentiyi Kur..." Click="OnInstallExtensionClick" Classes="quiet-btn" Padding="12,7" Margin="8,0,0,0" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Akıncı Hakkında & Hero Banner Card -->
+                    <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,4,0,0">
+                        <Grid RowDefinitions="Auto,Auto">
+                            <Border Grid.Row="0" CornerRadius="4" ClipToBounds="True" Height="100" Margin="0,0,0,8">
+                                <Image Source="/Assets/akinci-banner.jpg" Stretch="UniformToFill" />
+                            </Border>
+
+                            <StackPanel Grid.Row="1" Spacing="2">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" Text="AKINCI İndirme Motoru v1.0.2" FontWeight="SemiBold" FontSize="12" Foreground="#F8FAFC" />
+                                    <TextBlock Grid.Column="1" Text=".NET 10 • Clean Core" FontSize="10" FontWeight="SemiBold" Foreground="#38BDF8" />
+                                </Grid>
+                                <TextBlock Text="Katı Clean Core mimarisi, SocketsHttpHandler, FluentFTP, SQLite WAL persistence, Zamanlayıcı ve VirusTotal v3 analizi."
+                                           FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
 
             <!-- Actions Footer -->
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">

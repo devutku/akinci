@@ -8,7 +8,7 @@
         Width="1080" Height="680"
         MinWidth="820" MinHeight="500"
         WindowStartupLocation="CenterScreen"
-        SystemDecorations="BorderOnly"
+        WindowDecorations="BorderOnly"
         Background="#0F0F12">
 
     <Window.Resources>
@@ -403,9 +403,23 @@
             </Border>
 
             <!-- Right Content Area -->
-            <Grid Grid.Column="1">
+            <Grid Grid.Column="1" RowDefinitions="Auto,*">
+                <!-- Shutdown Warning Banner (If scheduled/post-download shutdown is pending) -->
+                <Border Grid.Row="0" Background="#3B1219" BorderBrush="#EF4444" BorderThickness="0,0,0,1" Padding="14,10"
+                        IsVisible="{Binding HasPendingShutdown}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock Text="⚠️" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="İndirmeler tamamlandığı için bilgisayar kapatılmak üzere planlandı (60 saniye geri sayım)."
+                                       Foreground="#FECACA" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Kapatmayı İptal Et" Command="{Binding CancelShutdownCommand}"
+                                Background="#EF4444" Foreground="#FFFFFF" FontWeight="Bold" Padding="12,5" CornerRadius="4" BorderThickness="0" Cursor="Hand" />
+                    </Grid>
+                </Border>
+
                 <!-- Clean, Restrained Empty State -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14"
+                <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14"
                             IsVisible="{Binding !FilteredDownloads.Count}">
                     <Image Source="/Assets/akinci-logo.png" Width="64" Height="64" Opacity="0.55" HorizontalAlignment="Center" />
                     <StackPanel Spacing="5" HorizontalAlignment="Center">
@@ -417,7 +431,7 @@
                 </StackPanel>
 
                 <!-- Downloads List View -->
-                <ScrollViewer Padding="16">
+                <ScrollViewer Grid.Row="1" Padding="16">
                     <ItemsControl ItemsSource="{Binding FilteredDownloads}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DownloadItemViewModel">

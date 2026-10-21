@@ -27,6 +27,24 @@ public partial class SettingsDialogViewModel : ObservableObject
     [ObservableProperty]
     private bool _enableClipboardMonitor;
 
+    [ObservableProperty]
+    private bool _preventSleepWhileDownloading;
+
+    [ObservableProperty]
+    private bool _schedulerEnabled;
+
+    [ObservableProperty]
+    private string _schedulerStartTime;
+
+    [ObservableProperty]
+    private string _schedulerStopTime;
+
+    [ObservableProperty]
+    private bool _schedulerStopDownloadsOnTime;
+
+    [ObservableProperty]
+    private int _selectedCompletionActionIndex;
+
     public SettingsService SettingsService => _settingsService;
 
     public SettingsDialogViewModel(SettingsService settingsService, IBandwidthThrottler? throttler = null)
@@ -40,6 +58,13 @@ public partial class SettingsDialogViewModel : ObservableObject
         _speedLimitKbps = current.SpeedLimitBytesPerSecond > 0 ? current.SpeedLimitBytesPerSecond / 1024 : 0;
         _virusTotalApiKey = current.VirusTotalApiKey ?? "";
         _enableClipboardMonitor = current.EnableClipboardMonitor;
+
+        _preventSleepWhileDownloading = current.PreventSleepWhileDownloading;
+        _schedulerEnabled = current.SchedulerEnabled;
+        _schedulerStartTime = current.SchedulerStartTime ?? "02:00";
+        _schedulerStopTime = current.SchedulerStopTime ?? "07:00";
+        _schedulerStopDownloadsOnTime = current.SchedulerStopDownloadsOnTime;
+        _selectedCompletionActionIndex = (int)current.OnCompletionAction;
     }
 
     public void Save()
@@ -51,6 +76,14 @@ public partial class SettingsDialogViewModel : ObservableObject
         current.SpeedLimitBytesPerSecond = SpeedLimitKbps > 0 ? SpeedLimitKbps * 1024 : 0;
         current.VirusTotalApiKey = string.IsNullOrWhiteSpace(VirusTotalApiKey) ? null : VirusTotalApiKey.Trim();
         current.EnableClipboardMonitor = EnableClipboardMonitor;
+
+        current.PreventSleepWhileDownloading = PreventSleepWhileDownloading;
+        current.SchedulerEnabled = SchedulerEnabled;
+        current.SchedulerStartTime = string.IsNullOrWhiteSpace(SchedulerStartTime) ? "02:00" : SchedulerStartTime.Trim();
+        current.SchedulerStopTime = string.IsNullOrWhiteSpace(SchedulerStopTime) ? "07:00" : SchedulerStopTime.Trim();
+        current.SchedulerStopDownloadsOnTime = SchedulerStopDownloadsOnTime;
+        current.OnCompletionAction = (Akinci.Domain.Enums.PostDownloadAction)SelectedCompletionActionIndex;
+
         _settingsService.SaveSettings(current);
 
         if (_throttler != null)

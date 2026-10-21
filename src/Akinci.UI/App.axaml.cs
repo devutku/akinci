@@ -7,8 +7,10 @@ using Akinci.Application.UseCases.StartDownload;
 using Akinci.Infrastructure.Adapters;
 using Akinci.Infrastructure.Persistence;
 using Akinci.Infrastructure.Resilience;
+using Akinci.Infrastructure.Power;
 using Akinci.Infrastructure.Security;
 using Akinci.Infrastructure.Storage;
+using Akinci.Infrastructure.SystemActions;
 using Akinci.UI.Services;
 using Akinci.UI.ViewModels;
 using Avalonia;
@@ -49,6 +51,11 @@ public partial class App : Avalonia.Application
             // Arka plan IPC HTTP sunucusunu başlat (Tarayıcı eklentisi ve NativeHost dinleyici)
             ipcServer.Start();
             desktop.Exit += async (_, _) => await ipcServer.DisposeAsync();
+
+            // Akıllı Zamanlayıcı ve Güç Yönetim Servisini Başlat
+            var schedulerService = Services.GetRequiredService<DownloadSchedulerService>();
+            schedulerService.Start();
+            desktop.Exit += (_, _) => schedulerService.Dispose();
 
             // Sistem Tepsisi (TrayIcon) Yapılandırması
             SetupTrayIcon(desktop, mainWindow, mainWindowVm);
@@ -162,10 +169,40 @@ public partial class App : Avalonia.Application
             sp.GetRequiredService<IBandwidthThrottler>()));
         services.AddTransient<ScanFileSecurityCommandHandler>();
 
+        services.AddSingleton<IPowerManagementService, WindowsPowerManagementService>();
+        services.AddSingleton<ISystemActionService>(sp => new SystemActionService(() =>
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                {
+                    if (desktop.MainWindow is MainWindow mw)
+                    {
+                        mw.AllowClose = true;
+                    }
+                    desktop.Shutdown();
+                }
+                else
+                {
+                    Environment.Exit(0);
+                }
+            });
+        }));
+        services.AddSingleton<DownloadSchedulerService>();
+
         // 4. UI ve Bildirim Servisleri & ViewModels
         services.AddSingleton<DesktopNotificationService>();
         services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<DesktopNotificationService>());
-        services.AddSingleton<MainWindowViewModel>();
+        services.AddSingleton<MainWindowViewModel>(sp => new MainWindowViewModel(
+            sp.GetRequiredService<CreateDownloadCommandHandler>(),
+            sp.GetRequiredService<StartDownloadCommandHandler>(),
+            sp.GetRequiredService<PauseDownloadCommandHandler>(),
+            sp.GetRequiredService<ResumeDownloadCommandHandler>(),
+            sp.GetRequiredService<IDownloadRepository>(),
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<INotificationService>(),
+            sp.GetRequiredService<IFileStorageService>(),
+            sp.GetRequiredService<ISystemActionService>()));
         services.AddSingleton<IpcServerService>();
     }
 }

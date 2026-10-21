@@ -18,6 +18,19 @@ public sealed class AppSettings
     public long SpeedLimitBytesPerSecond { get; set; } = 0;
 
     public bool EnableClipboardMonitor { get; set; } = false;
+
+    // Faz 1: Uyku Engelleme & Zamanlayıcı & Kapanma Eylemleri
+    public bool PreventSleepWhileDownloading { get; set; } = true;
+
+    public bool SchedulerEnabled { get; set; } = false;
+
+    public string SchedulerStartTime { get; set; } = "02:00";
+
+    public string SchedulerStopTime { get; set; } = "07:00";
+
+    public bool SchedulerStopDownloadsOnTime { get; set; } = true;
+
+    public Akinci.Domain.Enums.PostDownloadAction OnCompletionAction { get; set; } = Akinci.Domain.Enums.PostDownloadAction.None;
 }
 
 public sealed class SettingsService
