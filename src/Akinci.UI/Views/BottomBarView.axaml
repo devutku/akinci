@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Akinci.UI.ViewModels"
+             xmlns:c="using:Akinci.UI.Controls"
+             x:Class="Akinci.UI.Views.BottomBarView"
+             x:DataType="vm:BottomBarViewModel">
+
+    <Border Height="44" Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="10,0,8,0">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" ColumnSpacing="2">
+
+            <Button x:Name="LimitButton" Classes="set" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="muted" Text="Hız sınırı" />
+                    <TextBlock Classes="strong" Text="{Binding SpeedLimitText}" />
+                    <c:LineIcon Data="{StaticResource IconChevronUp}" Width="14" Height="14" TextElement.Foreground="{DynamicResource MutedBrush}" />
+                </StackPanel>
+                <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft">
+                        <StackPanel Width="218">
+                            <ItemsControl ItemsSource="{Binding SpeedLimits}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ChoiceViewModel">
+                                        <RadioButton Theme="{StaticResource ChoiceTheme}" GroupName="SpeedLimit" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                     Click="OnSpeedLimitClick" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Height="1" Background="{DynamicResource LineBrush}" Margin="4,6" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="10,8">
+                                <TextBox x:Name="CustomLimitBox" Text="{Binding CustomLimit}" PlaceholderText="KB/sn" KeyDown="OnCustomLimitKeyDown" AutomationProperties.Name="Kendi sınırın, KB/sn" />
+                                <Button Grid.Column="1" Classes="btn" Height="36" Content="Uygula" Click="OnCustomLimitClick" />
+                            </Grid>
+                            <TextBlock Classes="error" Margin="10,0,10,8" Text="{Binding CustomLimitError}" IsVisible="{Binding CustomLimitError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+
+            <Button Grid.Column="1" Classes="set" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="muted" Text="Zamanlayıcı" />
+                    <TextBlock Classes="strong" Text="{Binding ScheduleText}" />
+                    <c:LineIcon Data="{StaticResource IconChevronUp}" Width="14" Height="14" TextElement.Foreground="{DynamicResource MutedBrush}" />
+                </StackPanel>
+                <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft">
+                        <StackPanel Width="230" Spacing="10" Margin="10,8">
+                            <CheckBox Content="İndirmeleri bu saatte başlat" IsChecked="{Binding ScheduleEnabled}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <StackPanel Classes="field">
+                                    <TextBlock Classes="strong" Text="Başlangıç" />
+                                    <TextBox Text="{Binding ScheduleStart, UpdateSourceTrigger=LostFocus}" MaxLength="5" AutomationProperties.Name="Başlangıç saati" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Classes="field">
+                                    <TextBlock Classes="strong" Text="Bitiş" />
+                                    <TextBox Text="{Binding ScheduleStop, UpdateSourceTrigger=LostFocus}" MaxLength="5" AutomationProperties.Name="Bitiş saati" />
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox Content="Bitiş saatinde duraklat" IsChecked="{Binding PauseAtStop}" />
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+
+            <Button x:Name="CompletionButton" Grid.Column="2" Classes="set" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="muted" Text="Hepsi bitince" />
+                    <TextBlock Classes="strong" Text="{Binding CompletionText}" />
+                    <c:LineIcon Data="{StaticResource IconChevronUp}" Width="14" Height="14" TextElement.Foreground="{DynamicResource MutedBrush}" />
+                </StackPanel>
+                <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft">
+                        <ItemsControl ItemsSource="{Binding CompletionActions}" Width="218">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ChoiceViewModel">
+                                    <RadioButton Theme="{StaticResource ChoiceTheme}" GroupName="Completion" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                 Click="OnCompletionClick" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+
+            <Button Grid.Column="4" Classes="icon" VerticalAlignment="Center" Command="{Binding ToggleThemeCommand}" ToolTip.Tip="{Binding ThemeHint}" AutomationProperties.Name="{Binding ThemeHint}">
+                <Panel>
+                    <c:LineIcon Data="{StaticResource IconSun}" IsVisible="{Binding IsDark}" />
+                    <c:LineIcon Data="{StaticResource IconMoon}" IsVisible="{Binding IsLight}" />
+                </Panel>
+            </Button>
+            <Button Grid.Column="5" Classes="icon" VerticalAlignment="Center" Click="OnSettingsClick" ToolTip.Tip="Ayarlar" AutomationProperties.Name="Ayarlar">
+                <c:LineIcon Data="{StaticResource IconSettings}" />
+            </Button>
+        </Grid>
+    </Border>
+</UserControl>

@@ -17,19 +17,12 @@ public partial class DeleteDownloadDialog : Window
         InitializeComponent();
     }
 
-    public DeleteDownloadDialog(string fileName, string filePath) : this()
+    /// <param name="downloaded">İnen miktar, "101 MB" gibi.</param>
+    public DeleteDownloadDialog(string fileName, string downloaded) : this()
     {
-        var txtName = this.FindControl<TextBlock>("TxtFileName");
-        if (txtName != null)
-        {
-            txtName.Text = fileName;
-        }
-
-        var txtPath = this.FindControl<TextBlock>("TxtFilePath");
-        if (txtPath != null)
-        {
-            txtPath.Text = filePath;
-        }
+        TxtFileName.Text = fileName;
+        TxtExplanation.Text = $"Listeden kaldırırsan inen {downloaded} diskte kalır. Dosyayı da silersen geri alamazsın.";
+        Opened += (_, _) => BtnRemove.Focus();
     }
 
     private void OnRemoveFromListClick(object? sender, RoutedEventArgs e)

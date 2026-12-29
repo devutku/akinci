@@ -3,6 +3,7 @@ using Akinci.Application.UnitTests.Fakes;
 using Akinci.Application.UseCases.StartDownload;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
+using Akinci.Domain.Exceptions;
 using Akinci.Domain.ValueObjects;
 using Xunit;
 
@@ -25,6 +26,21 @@ public class StartDownloadCommandHandlerTests
         task.InitializeChunks(connections);
         await _repository.AddAsync(task);
         return task;
+    }
+
+    [Fact]
+    public async Task HandleAsync_PartialFileDeletedFromDisk_FailsInsteadOfWritingACorruptFile()
+    {
+        var task = await CreateAndSaveTaskAsync(totalBytes: 1024, connections: 4);
+        task.Chunks[0].AdvanceOffset(100);
+        var handler = new StartDownloadCommandHandler(_repository, _chunkDownloader, _fileStorage);
+
+        await Assert.ThrowsAsync<DomainException>(() => handler.HandleAsync(new StartDownloadCommand(task.Id)));
+
+        var saved = await _repository.GetByIdAsync(task.Id);
+        Assert.Equal(DownloadStatus.Failed, saved!.Status);
+        Assert.Equal(StartDownloadCommandHandler.FileMissingReason, saved.FailureReason);
+        Assert.False(_fileStorage.FileExists(task.DestinationFilePath));
     }
 
     [Fact]

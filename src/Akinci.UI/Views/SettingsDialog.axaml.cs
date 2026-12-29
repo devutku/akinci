@@ -18,7 +18,7 @@ public partial class SettingsDialog : Window
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "Varsayılan İndirme Konumu Seçin",
+                Title = "İndirme klasörünü seç",
                 AllowMultiple = false
             });
 

@@ -40,15 +40,17 @@ public sealed class TokenBucketThrottler : IBandwidthThrottler
 
     public async ValueTask ThrottleAsync(int bytes, CancellationToken cancellationToken = default)
     {
-        var limit = LimitBytesPerSecond;
-        if (limit <= 0 || bytes <= 0)
-        {
-            return;
-        }
-
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            // Beklerken sınır değişmiş ya da kaldırılmış olabilir
+            var limit = LimitBytesPerSecond;
+            if (limit <= 0 || bytes <= 0)
+            {
+                return;
+            }
+
             int delayMs = 0;
 
             lock (_lock)
@@ -62,14 +64,17 @@ public sealed class TokenBucketThrottler : IBandwidthThrottler
                     _lastRefillTicks = now;
                 }
 
-                if (_availableTokens >= bytes)
+                // Kova en çok bir saniyelik hak tutar. Daha büyük blok dolu kovayla geçer, aşan kısım borç yazılır;
+                // yoksa düşük sınırda blok sonsuza kadar bekler ve indirme donar
+                double required = Math.Min(bytes, limit);
+                if (_availableTokens >= required)
                 {
                     _availableTokens -= bytes;
                     return;
                 }
 
                 // Yetersiz token: Ne kadar beklemeliyiz?
-                double needed = bytes - _availableTokens;
+                double needed = required - _availableTokens;
                 delayMs = (int)Math.Ceiling(needed / limit * 1000.0);
                 delayMs = Math.Clamp(delayMs, 1, 500);
             }

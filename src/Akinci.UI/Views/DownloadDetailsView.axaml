@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Akinci.UI.ViewModels"
+             xmlns:c="using:Akinci.UI.Controls"
+             x:Class="Akinci.UI.Views.DownloadDetailsView"
+             x:DataType="vm:DownloadItemViewModel"
+             AutomationProperties.Name="Seçili indirmenin ayrıntıları">
+
+    <Border Classes="panel" Background="{DynamicResource RailBrush}">
+        <DockPanel>
+
+            <!-- Düğmeler hep görünür, üstü kayar -->
+            <Panel DockPanel.Dock="Bottom" Margin="20,12,20,20">
+                <WrapPanel IsVisible="{Binding !HasThreat}" ItemSpacing="8" LineSpacing="8">
+                    <Button Classes="btn" Content="Aç" Command="{Binding OpenFileCommand}" IsVisible="{Binding CanOpen}" />
+                    <Button Classes="btn" Content="Klasörde göster" Command="{Binding OpenFolderCommand}" />
+                    <Button Classes="btn" Content="SHA-256 kopyala" Command="{Binding CopySha256Command}" IsVisible="{Binding HasSha256}" />
+                </WrapPanel>
+                <WrapPanel IsVisible="{Binding HasThreat}" ItemSpacing="8" LineSpacing="8">
+                    <Button Classes="btn" Content="Raporu gör" Command="{Binding OpenSecurityReportCommand}" IsVisible="{Binding HasReport}" />
+                    <Button Classes="btn bad" Content="Sil…" Command="{Binding DeleteCommand}" />
+                    <Button Classes="btn" Content="Klasörde göster" Command="{Binding OpenFolderCommand}" />
+                </WrapPanel>
+            </Panel>
+
+            <ScrollViewer>
+                <StackPanel Margin="20,16,20,8" Spacing="18">
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Classes="strong" FontSize="15" Text="{Binding FileName}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <Button Grid.Column="1" Classes="icon" Margin="0,0,-8,0" VerticalAlignment="Top" Click="OnCloseClick"
+                                ToolTip.Tip="Ayrıntıları kapat" AutomationProperties.Name="Ayrıntıları kapat">
+                            <c:LineIcon Data="{StaticResource IconClose}" />
+                        </Button>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" IsVisible="{Binding IsNotCompleted}">
+                        <!-- Saira'nın satır payı 42 puntoda 24 piksel boşluk bırakıyor; eksi kenarlar onu geri alır -->
+                        <TextBlock Classes="strong" FontSize="42" Text="{Binding Headline}" Margin="0,-14,0,-12" VerticalAlignment="Bottom" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,2">
+                            <TextBlock Classes="strong" Classes.threat="{Binding IsFailed}" Text="{Binding HeadlineStatus}" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" Text="{Binding HeadlineAmount}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel IsVisible="{Binding IsNotCompleted}">
+                        <TextBlock Classes="strong" Text="{Binding ConnectionsText}" Margin="0,0,0,10" AutomationProperties.HeadingLevel="3" />
+                        <c:ConnectionColumns Classes.idle="{Binding !IsActive}" Lanes="{Binding Lanes}" ShowSpeeds="{Binding ShowLaneSpeeds}" />
+                        <TextBlock Classes="help" Text="{Binding ConnectionsHint}" MinHeight="35" Margin="0,6,0,0" />
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding IsActive}">
+                        <TextBlock Classes="strong" Text="{Binding #Graph.Caption}" Margin="0,0,0,10" AutomationProperties.HeadingLevel="3" />
+                        <c:SpeedGraph x:Name="Graph" Samples="{Binding SpeedHistory}" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="5">
+                        <Grid.Styles>
+                            <Style Selector="TextBlock.value"><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextAlignment" Value="Right" /></Style>
+                        </Grid.Styles>
+                        <TextBlock Classes="muted" Text="Boyut" />
+                        <TextBlock Grid.Column="1" Classes="value" Text="{Binding SizeText}" />
+                        <TextBlock Grid.Row="1" Classes="muted" Text="Kaynak" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding Host}" ToolTip.Tip="{Binding Url}" />
+                        <TextBlock Grid.Row="2" Classes="muted" Text="Klasör" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding Folder}" />
+                        <TextBlock Grid.Row="3" Classes="muted" Text="Bitiş" IsVisible="{Binding IsCompleted}" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding FinishedText, TargetNullValue=''}" IsVisible="{Binding IsCompleted}" />
+                        <TextBlock Grid.Row="4" Classes="muted" Text="VirusTotal" IsVisible="{Binding IsCompleted}" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Classes="value" Classes.threat="{Binding HasThreat}" Text="{Binding VerdictDetail}" IsVisible="{Binding IsCompleted}" />
+                        <TextBlock Grid.Row="5" Classes="muted" Text="SHA-256" IsVisible="{Binding HasSha256}" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Classes="value" Text="{Binding Sha256Short}" IsVisible="{Binding HasSha256}" ToolTip.Tip="{Binding Task.Sha256Hash}" />
+                    </Grid>
+
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

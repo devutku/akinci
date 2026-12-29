@@ -7,6 +7,12 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 ## [Unreleased]
 
 ### ✨ Eklenenler (Added)
+- **Yenilenen Arayüz:**
+  - Ana pencere *İniyor*, *Bekliyor* ve *Tamamlandı* bölümlerine ayrıldı. Bekleyen her satırda nedeni ve onu çözen düğme yan yana durur.
+  - Her indirmenin parça şeridi dosyadaki gerçek yerleriyle canlı dolar. Ayrıntı panelinde bağlantı başına hız, son bir dakikanın hız grafiği ve parça devralmaları görünür.
+  - Açık tema eklendi. Hız sınırı, zamanlayıcı ve bitince yapılacak iş ayarlardan alt çubuğa taşındı.
+  - Listeden kaldırılan indirme bildirimdeki *Geri al* düğmesiyle geri gelir.
+  - Saira yazı tipi uygulamaya gömüldü (SIL Open Font License 1.1, `src/Akinci.UI/Assets/Fonts/OFL.txt`).
 - **Akıllı İndirme Zamanlayıcısı (Download Scheduler - Faz 1):**
   - Belirlenen saat aralığında (örn. Gece 02:00 - 07:00) indirmelerin otomatik başlatılması ve bitiş saatinde otomatik duraklatılması sağlandı.
   - `TimeSchedule` domain modeli ile gece yarısını aşan saat dilimleri (overnight schedules) tam desteklendi.
@@ -27,6 +33,20 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 - **Tarayıcı Eklentisi Açılır Penceresi (Extension Popup & Link Grabber - Faz 3 & 5):**
   - Chrome ve Edge araç çubuğu simgesine tıklandığında açılan koyu temalı zarif kontrol penceresi (`popup.html`).
   - Akıncı masaüstü bağlantı durumu (Yeşil/Kırmızı rozet), otomatik yakalama açma/kapama anahtarı ve aktif sekmedeki tüm dosya bağlantılarını tek tıkla Akıncı'ya aktaran *Link Grabber* aracı eklendi.
+
+### 🐛 Düzeltilenler (Fixed)
+- Biten indirmenin SHA-256 özeti, tarama sonucu ve bildirimi uygulama yeniden açılmadan görünür.
+- *Baştan indir* biten dosyayı silip bırakmaz, yeniden indirir.
+- Uygulama kapanırken inen dosyalar "indiriliyor" durumunda takılı kalmaz, sonraki açılışta sıraya girer.
+- *Tümünü duraklat* sıradaki dosyaları başlatmaz. Sıra, ilk eklenen dosyadan ilerler.
+- İndirmelerin başlangıç ve bitiş saatleri yeniden açılışta korunur.
+- Büyük dosyalarda indirme hemen başlar, *Duraklat*, *Devam et* ve *Sil* beklemeden çalışır. Dosya artık seyrek açılır; Windows aradaki boşluğu sıfırlarla doldurmaz ve diske gereksiz yazmaz.
+- *Devam et*, duraklatma daha bitmeden basılsa da çalışır. Silinen indirme listeden hemen kalkar, arkada inmeye devam etmez.
+- İnen dosya diskten silinirse indirme durur, satırda *Dosya diskten silinmiş* yazar ve *Baştan indir* düğmesi çıkar.
+- Saniyede 128 KB'ın altındaki hız sınırı indirmeyi dondurmaz. Sınır kaldırılınca bekleyen bağlantılar hemen hızlanır.
+- Boş disk alanı hesabı, yarım indirmelerin daha yazılmamış kısmını da sayar.
+- Eklenemeyen bağlantı uygulamayı hataya düşürmez, bildirimle söylenir.
+- Dosya silinirken adı aynı başlayan başka dosyalar (`arsiv.tar` ile `arsiv.tar.gz` gibi) silinmez.
 
 ---
 

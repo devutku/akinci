@@ -10,6 +10,7 @@ public partial class AddDownloadDialog : Window
     public AddDownloadDialog()
     {
         InitializeComponent();
+        Opened += (_, _) => TxtUrls.Focus();
     }
 
     private async void OnBrowseFolderClick(object? sender, RoutedEventArgs e)
@@ -18,7 +19,7 @@ public partial class AddDownloadDialog : Window
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "İndirme Konumunu Seçin",
+                Title = "İndirme klasörünü seç",
                 AllowMultiple = false
             });
 

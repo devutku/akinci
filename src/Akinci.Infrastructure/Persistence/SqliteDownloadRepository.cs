@@ -1,3 +1,4 @@
+using System.Globalization;
 using Akinci.Application.Ports;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
@@ -493,6 +494,12 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
 
         var task = new DownloadTask(id, url, destPath, totalBytes, supportsRange, status, creds);
 
+        task.RestoreTimestamps(
+            ReadTimestamp(reader, "created_at") ?? task.CreatedAt,
+            ReadTimestamp(reader, "started_at"),
+            ReadTimestamp(reader, "paused_at"),
+            ReadTimestamp(reader, "completed_at"));
+
         if (!reader.IsDBNull(reader.GetOrdinal("failure_reason")))
         {
             task.Fail(reader.GetString(reader.GetOrdinal("failure_reason")));
@@ -518,6 +525,15 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
         }
 
         return task;
+    }
+
+    private static DateTime? ReadTimestamp(SqliteDataReader reader, string columnName)
+    {
+        int ordinal = reader.GetOrdinal(columnName);
+        return !reader.IsDBNull(ordinal) &&
+               DateTime.TryParse(reader.GetString(ordinal), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var value)
+            ? value
+            : null;
     }
 
     private static int GetOrdinalOrDefault(SqliteDataReader reader, string columnName)

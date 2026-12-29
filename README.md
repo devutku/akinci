@@ -46,7 +46,7 @@ Akinci/
 │   ├── Akinci.Application/        # Use Case'ler, DTO'lar, Port Arayüzleri (Hexagonal Ports)
 │   ├── Akinci.Infrastructure/     # SocketsHttpHandler, RandomAccess I/O, SQLite WAL, VirusTotal API
 │   ├── Akinci.Cli/                # Canlı ASCII parça izleyicili terminal uygulaması
-│   ├── Akinci.UI/                 # Avalonia UI Koyu Tema (Dark), MVVM, Sistem Tepsisi
+│   ├── Akinci.UI/                 # Avalonia UI (koyu ve açık tema), MVVM, Sistem Tepsisi
 │   └── Akinci.NativeHost/         # Chrome/Edge/Firefox Native Messaging Host
 └── tests/
     ├── Akinci.Domain.UnitTests/
@@ -90,6 +90,8 @@ Akıncı, açık kaynak ekosistemini desteklerken nihai masaüstü uygulamasın�
   .NET topluluğunun ve geliştiricilerin kendi projelerinde veya ticari yazılımlarında bir kütüphane/motor olarak özgürce kullanabilmesi için **[MIT Lisansı](LICENSE-MIT)** ile lisanslanmıştır.
 * **Masaüstü Uygulaması & Dağıtımlar (`Akinci.UI`, CLI ve Tümleşik İkili Paketler):**
   Uygulamanın kendisi, kullanıcı arayüzü ve dağıtılabilir ikili paketleri **[GNU General Public License v3.0 (GPLv3)](LICENSE)** ile korunmaktadır.
+* **Yazı tipi (Saira):**
+  Arayüzle birlikte dağıtılan Saira, **[SIL Open Font License 1.1](src/Akinci.UI/Assets/Fonts/OFL.txt)** ile lisanslanmıştır.
 
 > Bu sayede indirme motorunu bağımsız bir NuGet paketi olarak projelerinizde serbestçe kullanabilirsiniz; ancak Akıncı masaüstü uygulamasının arayüzü ve bütünleşik türevleri daima açık kaynak kalmak zorundadır.
 

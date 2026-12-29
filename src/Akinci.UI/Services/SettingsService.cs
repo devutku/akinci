@@ -4,6 +4,10 @@ namespace Akinci.UI.Services;
 
 public sealed class AppSettings
 {
+    public const string DarkTheme = "Dark", LightTheme = "Light";
+
+    public string Theme { get; set; } = DarkTheme;
+
     public string DefaultDownloadDirectory { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
@@ -43,9 +47,10 @@ public sealed class SettingsService
 
     public AppSettings Current => _currentSettings;
 
-    public SettingsService()
+    /// <param name="dataDirectory">Ayar dosyasının klasörü. Verilmezse kullanıcı klasöründeki .akinci.</param>
+    public SettingsService(string? dataDirectory = null)
     {
-        var appDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".akinci");
+        var appDir = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".akinci");
         if (!Directory.Exists(appDir))
         {
             Directory.CreateDirectory(appDir);

@@ -1,0 +1,292 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Akinci.UI.Controls"
+        xmlns:v="using:Akinci.UI.Views">
+
+    <Styles.Resources>
+        <!-- Bildirim: tek satır, ters renkli, simgesiz -->
+        <ControlTheme x:Key="{x:Type NotificationCard}" TargetType="NotificationCard">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{DynamicResource TextBrush}" CornerRadius="8" Padding="16,9,10,9"
+                            Margin="20,4,20,4" MaxWidth="440" MinHeight="46" HorizontalAlignment="Left">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          TextElement.Foreground="{DynamicResource GroundBrush}" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^[IsClosing=true]">
+                <Style.Animations>
+                    <Animation Duration="0:0:0.15" FillMode="Forward">
+                        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                        <KeyFrame Cue="100%">
+                            <Setter Property="Opacity" Value="0" />
+                            <Setter Property="IsClosed" Value="True" />
+                        </KeyFrame>
+                    </Animation>
+                </Style.Animations>
+            </Style>
+        </ControlTheme>
+
+        <!-- Alt çubuktaki listelerin seçenekleri: seçili olanın önünde altın onay -->
+        <ControlTheme x:Key="ChoiceTheme" TargetType="RadioButton">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="5" Padding="10,0">
+                        <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
+                            <c:LineIcon Name="Tick" Data="M5 12.5l4.5 4.5L19 7.5" IsVisible="False"
+                                        TextElement.Foreground="{DynamicResource GoldBrush}" />
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover"><Setter Property="Background" Value="{DynamicResource RaiseBrush}" /></Style>
+            <Style Selector="^:checked /template/ c|LineIcon#Tick"><Setter Property="IsVisible" Value="True" /></Style>
+        </ControlTheme>
+    </Styles.Resources>
+
+    <!-- ===== Yazı ===== -->
+    <Style Selector="Window">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontFeatures" Value="+tnum" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="Background" Value="{DynamicResource GroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="FlyoutPresenter, MenuFlyoutPresenter, ToolTip">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontSize" Value="13.5" />
+    </Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+    <Style Selector="TextBlock.small"><Setter Property="FontSize" Value="12.5" /></Style>
+    <Style Selector="TextBlock.strong"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="19" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.error"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+
+    <!-- ===== Düğmeler ===== -->
+    <Style Selector="Button.btn, Button.icon, Button.chip, Button.set, Button.toast">
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="Button.btn"><Setter Property="Background" Value="{DynamicResource RaiseBrush}" /></Style>
+    <Style Selector="Button.btn:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.btn:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
+
+    <Style Selector="Button.gold">
+        <Setter Property="Background" Value="{DynamicResource GoldBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GoldInkBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.gold:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.gold:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource GoldHighBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GoldInkBrush}" />
+    </Style>
+    <Style Selector="Button.gold:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource GoldBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GoldInkBrush}" />
+    </Style>
+
+    <Style Selector="Button.bad">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BadBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.bad:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.bad:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource BadSoftBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BadBrush}" />
+    </Style>
+
+    <Style Selector="Button.quiet"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource RaiseBrush}" />
+    </Style>
+
+    <!-- Yalnız simge -->
+    <Style Selector="Button.icon">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource RaiseBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.solid">
+        <Setter Property="Background" Value="{DynamicResource RaiseBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.solid:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+    </Style>
+    <Style Selector="Button.window"><Setter Property="Width" Value="38" /></Style>
+    <Style Selector="Button.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#C4472C" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Dosya türü -->
+    <Style Selector="Button.chip">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style Selector="Button.chip.on">
+        <Setter Property="Background" Value="{DynamicResource RaiseBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource RaiseBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+
+    <!-- Alt çubuk -->
+    <Style Selector="Button.set">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector="Button.set:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.set:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource RaiseBrush}" />
+    </Style>
+
+    <Style Selector="Button.toast">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GroundBrush}" />
+    </Style>
+    <Style Selector="Button.toast:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource GoldBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GoldInkBrush}" />
+    </Style>
+
+    <!-- ===== Satır menüsü ===== -->
+    <Style Selector="MenuFlyoutPresenter Separator"><Setter Property="Background" Value="{DynamicResource LineBrush}" /></Style>
+    <Style Selector="MenuItem.danger"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+    <Style Selector="MenuItem.danger:selected /template/ Border#PART_LayoutRoot"><Setter Property="Background" Value="{DynamicResource BadSoftBrush}" /></Style>
+    <Style Selector="MenuItem.danger:selected /template/ ContentPresenter#PART_HeaderPresenter"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+
+    <!-- ===== Satırlar ===== -->
+    <Style Selector="Border.row">
+        <Setter Property="Padding" Value="10,11" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Focusable" Value="True" />
+    </Style>
+    <Style Selector="Border.row.done"><Setter Property="Padding" Value="10,6" /></Style>
+    <Style Selector="Border.row:pointerover"><Setter Property="Background" Value="{DynamicResource RowHoverBrush}" /></Style>
+    <Style Selector="Border.row.sel"><Setter Property="Background" Value="{DynamicResource RaiseBrush}" /></Style>
+    <Style Selector="Border.row.sel Button.btn, Border.row.sel Button.solid"><Setter Property="Background" Value="{DynamicResource LineBrush}" /></Style>
+    <Style Selector="Border.row.sel Button.btn:pointerover /template/ ContentPresenter#PART_ContentPresenter, Border.row.sel Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource LineHoverBrush}" />
+    </Style>
+
+    <!-- Köşesi kesik uzantı kutusu -->
+    <Style Selector="Panel.tile">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Background" Value="{DynamicResource RaiseBrush}" />
+        <Setter Property="Clip" Value="M0 0H26.6L38 11.4V44H0z" />
+    </Style>
+    <Style Selector="Border.done Panel.tile">
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Clip" Value="M0 0H21L30 8.3V32H0z" />
+    </Style>
+    <Style Selector="Panel.tile > TextBlock">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.done Panel.tile > TextBlock"><Setter Property="FontSize" Value="11.5" /></Style>
+    <Style Selector="Border.row.sel Panel.tile"><Setter Property="Background" Value="{DynamicResource LineBrush}" /></Style>
+    <Style Selector="Border.row.sel Panel.tile > TextBlock"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+
+    <!-- ===== Eğik yüzeyler ===== -->
+    <Style Selector=":is(c|FacetControl)">
+        <Setter Property="Fill" Value="{DynamicResource FlowBrush}" />
+        <Setter Property="FillHigh" Value="{DynamicResource FlowHighBrush}" />
+        <Setter Property="Track" Value="{DynamicResource TrackBrush}" />
+        <Setter Property="Glow" Value="{DynamicResource GoldBrush}" />
+    </Style>
+    <Style Selector=":is(c|FacetControl).idle">
+        <Setter Property="Fill" Value="{DynamicResource IdleBrush}" />
+        <Setter Property="FillHigh" Value="{DynamicResource IdleHighBrush}" />
+    </Style>
+    <Style Selector="c|ChunkStrip"><Setter Property="Height" Value="12" /></Style>
+    <Style Selector="c|ConnectionColumns">
+        <Setter Property="Height" Value="108" />
+        <Setter Property="LabelBrush" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style Selector="c|SpeedGraph">
+        <Setter Property="Height" Value="60" />
+        <Setter Property="Track" Value="{DynamicResource LineBrush}" />
+        <Setter Property="Line" Value="{DynamicResource FlowTextBrush}" />
+        <Setter Property="CursorBrush" Value="{DynamicResource TextBrush}" />
+    </Style>
+
+    <!-- ===== Güvenlik sonucu ===== -->
+    <Style Selector="c|LineIcon.verdict"><Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" /></Style>
+    <Style Selector="c|LineIcon.safe"><Setter Property="TextElement.Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+    <Style Selector="c|LineIcon.threat"><Setter Property="TextElement.Foreground" Value="{DynamicResource BadBrush}" /></Style>
+    <Style Selector="c|LineIcon.unknown"><Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+    <Style Selector="TextBlock.threat"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+
+    <!-- Dar pencerede listenin üstüne açılan ayrıntı paneli -->
+    <Style Selector="v|DownloadDetailsView.over Border.panel"><Setter Property="BoxShadow" Value="-18 0 40 0 #590A0B10" /></Style>
+
+    <!-- ===== Form ===== -->
+    <Style Selector="TextBox, NumericUpDown, ComboBox">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="{DynamicResource RailBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBox">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource GoldBrush}" />
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource GoldInkBrush}" />
+    </Style>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement, TextBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource RailBrush}" />
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource GoldBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="NumericUpDown"><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="Padding" Value="10,0" /></Style>
+    <Style Selector="NumericUpDown TextBox"><Setter Property="MinHeight" Value="0" /></Style>
+    <Style Selector="CheckBox:checked /template/ Path#CheckGlyph"><Setter Property="Fill" Value="{DynamicResource GoldInkBrush}" /></Style>
+
+    <!-- Alan başlığı ve açıklama -->
+    <Style Selector="StackPanel.field"><Setter Property="Spacing" Value="4" /></Style>
+    <Style Selector="TextBlock.help">
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+</Styles>

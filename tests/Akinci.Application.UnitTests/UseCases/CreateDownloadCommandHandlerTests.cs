@@ -2,6 +2,7 @@ using Akinci.Application.DTOs;
 using Akinci.Application.UnitTests.Fakes;
 using Akinci.Application.UseCases.CreateDownload;
 using Akinci.Domain.Enums;
+using Akinci.Domain.Exceptions;
 using Xunit;
 
 namespace Akinci.Application.UnitTests.UseCases;
@@ -110,6 +111,24 @@ public class CreateDownloadCommandHandlerTests
         var task = await handler.HandleAsync(command);
 
         Assert.Equal(@"C:\Downloads\document (1).pdf", task.DestinationFilePath);
+    }
+
+    [Theory]
+    [InlineData(100, false)] // İlk dosyanın 900 baytı daha yazılacak: 2000 - 900 = 1100
+    [InlineData(1000, true)]
+    public async Task HandleAsync_CountsTheUnwrittenPartOfUnfinishedDownloads(long writtenOfFirst, bool fits)
+    {
+        _fileStorage.AvailableFreeSpace = 2000;
+        _fileStorage.AllocatedSize = writtenOfFirst;
+        var handler = new CreateDownloadCommandHandler(_metadataService, _repository, _fileStorage);
+        CreateDownloadCommand Command(string name) => new($"https://example.com/{name}", @"C:\Downloads", RequestedConnections: 2, CustomFileName: name);
+
+        _metadataService.MetadataToReturn = _metadataService.MetadataToReturn with { ContentLength = 1000 };
+        await handler.HandleAsync(Command("ilk.bin"));
+        _metadataService.MetadataToReturn = _metadataService.MetadataToReturn with { ContentLength = 1500 };
+
+        if (fits) await handler.HandleAsync(Command("ikinci.bin"));
+        else await Assert.ThrowsAsync<DomainException>(() => handler.HandleAsync(Command("ikinci.bin")));
     }
 
     [Fact]

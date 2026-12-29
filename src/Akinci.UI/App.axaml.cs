@@ -45,8 +45,8 @@ public partial class App : Avalonia.Application
             var notificationService = Services.GetRequiredService<DesktopNotificationService>();
             var ipcServer = Services.GetRequiredService<IpcServerService>();
 
-            var throttler = Services.GetRequiredService<IBandwidthThrottler>();
-            var mainWindow = new MainWindow(mainWindowVm, settingsService, notificationService, throttler);
+            BottomBarViewModel.ApplyTheme(settingsService.Current);
+            var mainWindow = new MainWindow(mainWindowVm, settingsService, notificationService);
             desktop.MainWindow = mainWindow;
 
             // Arka plan IPC HTTP sunucusunu başlat (Tarayıcı eklentisi ve NativeHost dinleyici)
@@ -72,7 +72,7 @@ public partial class App : Avalonia.Application
     {
         var trayIcon = new TrayIcon
         {
-            ToolTipText = "Akıncı - Çok Kanallı İndirme Yöneticisi",
+            ToolTipText = "Akıncı",
             Icon = mainWindow.Icon,
             IsVisible = true
         };
@@ -90,17 +90,17 @@ public partial class App : Avalonia.Application
 
         menu.Add(new NativeMenuItemSeparator());
 
-        var resumeAllItem = new NativeMenuItem("Tümünü Başlat");
+        var resumeAllItem = new NativeMenuItem("Tümünü başlat");
         resumeAllItem.Click += async (_, _) => await mainWindowVm.ResumeAllAsync();
         menu.Add(resumeAllItem);
 
-        var pauseAllItem = new NativeMenuItem("Tümünü Duraklat");
+        var pauseAllItem = new NativeMenuItem("Tümünü duraklat");
         pauseAllItem.Click += async (_, _) => await mainWindowVm.PauseAllAsync();
         menu.Add(pauseAllItem);
 
         menu.Add(new NativeMenuItemSeparator());
 
-        var exitItem = new NativeMenuItem("Çıkış");
+        var exitItem = new NativeMenuItem("Akıncı'yı kapat");
         exitItem.Click += (_, _) =>
         {
             mainWindow.AllowClose = true;
@@ -207,7 +207,8 @@ public partial class App : Avalonia.Application
             sp.GetRequiredService<IFileStorageService>(),
             sp.GetRequiredService<ISystemActionService>(),
             sp.GetRequiredService<UpdateDownloadUrlCommandHandler>(),
-            sp.GetRequiredService<INetworkConnectivityService>()));
+            sp.GetRequiredService<INetworkConnectivityService>(),
+            sp.GetRequiredService<IBandwidthThrottler>()));
         services.AddSingleton<IpcServerService>();
     }
 }

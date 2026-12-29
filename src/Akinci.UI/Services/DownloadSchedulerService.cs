@@ -108,8 +108,8 @@ public sealed class DownloadSchedulerService : IDisposable
                     {
                         await _mainViewModel.ResumeAllAsync();
                         _notificationService?.ShowNotification(
-                            "⏰ Zamanlayıcı Devrede",
-                            $"Planlanan saat ({settings.SchedulerStartTime}) geldi; indirmeler başlatıldı.",
+                            "Zamanlayıcı indirmeleri başlattı",
+                            $"Başlangıç saati {settings.SchedulerStartTime.Replace(':', '.')}.",
                             NotificationType.Information);
                     }
                 }
@@ -125,8 +125,8 @@ public sealed class DownloadSchedulerService : IDisposable
                     {
                         await _mainViewModel.PauseAllAsync();
                         _notificationService?.ShowNotification(
-                            "⏰ Zamanlayıcı Devrede",
-                            $"Planlanan bitiş saatine ({settings.SchedulerStopTime}) ulaşıldı; indirmeler duraklatıldı.",
+                            "Zamanlayıcı indirmeleri duraklattı",
+                            $"Bitiş saati {settings.SchedulerStopTime.Replace(':', '.')}.",
                             NotificationType.Information);
                     }
                 }
@@ -154,11 +154,11 @@ public sealed class DownloadSchedulerService : IDisposable
                 };
 
                 _notificationService?.ShowNotification(
-                    "🏁 İndirmeler Tamamlandı",
-                    $"{actionName}. İptal etmek için Akıncı'ya geçin.",
+                    "İndirmeler bitti",
+                    $"{actionName}.",
                     NotificationType.Warning);
 
-                await _systemAction.ExecuteActionAsync(settings.OnCompletionAction, "Akıncı tüm indirmeleri tamamladı.", 60);
+                await _systemAction.ExecuteActionAsync(settings.OnCompletionAction, "Akıncı tüm indirmeleri tamamladı.", MainWindowViewModel.ShutdownCountdownSeconds);
             }
         }
     }

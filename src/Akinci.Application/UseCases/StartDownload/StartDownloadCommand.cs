@@ -14,6 +14,9 @@ public sealed record StartDownloadCommand(
 
 public sealed class StartDownloadCommandHandler
 {
+    /// <summary>Dosya, Akıncı dışında silindiğinde kaydedilen hata nedeni.</summary>
+    public const string FileMissingReason = "İndirilen dosya diskten silinmiş.";
+
     private readonly IDownloadRepository _repository;
     private readonly IChunkDownloader _chunkDownloader;
     private readonly IFileStorageService _fileStorage;
@@ -84,8 +87,28 @@ public sealed class StartDownloadCommandHandler
             command.Progress.Report(progressDto);
         }
 
+        // Kullanıcının duraklatması ya da dosyanın kaybolması bütün bağlantıları birden durdurur
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+        bool fileMissing = false;
+
+        void EnsureFileExists()
+        {
+            if (task.DownloadedBytes == 0 || _fileStorage.FileExists(task.DestinationFilePath)) return;
+
+            // Çıkarılmış diskteki dosya silinmiş sayılmaz; yazma kendi hatasını verir, disk takılınca indirme sürer
+            if (Path.GetPathRoot(task.DestinationFilePath) is { Length: > 0 } drive && !Directory.Exists(drive)) return;
+
+            fileMissing = true;
+            stop.Cancel();
+            throw new DomainException(FileMissingReason);
+        }
+
         try
         {
+            // Silinmiş dosyaya kaldığı yerden devam etmek, başı boş bozuk bir dosya üretirdi
+            EnsureFileExists();
+
             var unfinishedChunks = task.Chunks.Where(c => !c.IsCompleted).ToList();
 
             async Task DownloadChunkInternalAsync(Chunk chunk)
@@ -147,13 +170,14 @@ public sealed class StartDownloadCommandHandler
                                 lastReportedBytes = currentBytes;
                                 lastReportedTicks = currentTicks;
                                 ReportProgress(currentSpeed);
+                                EnsureFileExists();
                             }
                         }
                     },
                     task.Credentials,
-                    cancellationToken).ConfigureAwait(false);
+                    stop.Token).ConfigureAwait(false);
 
-                await _repository.UpdateChunkOffsetAsync(task.Id, chunk.Index, chunk.CurrentOffset, cancellationToken);
+                await _repository.UpdateChunkOffsetAsync(task.Id, chunk.Index, chunk.CurrentOffset, stop.Token);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -163,18 +187,18 @@ public sealed class StartDownloadCommandHandler
                 Chunk? current = initialChunk;
                 while (current != null)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    stop.Token.ThrowIfCancellationRequested();
                     await DownloadChunkInternalAsync(current);
 
                     // Dinamik Parça Dağıtımı (Work Stealing):
                     // Bu bağlantı erken bitti; henüz bitmemiş ve çok kalan verisi olan başka bir parçayı bölüp devral
-                    if (task.SupportsRangeRequests && task.TotalBytes is > 0 && !cancellationToken.IsCancellationRequested)
+                    if (task.SupportsRangeRequests && task.TotalBytes is > 0 && !stop.IsCancellationRequested)
                     {
                         current = task.TryStealChunk();
                         if (current != null)
                         {
                             // Yeni bölünen parçayı veritabanına kaydet
-                            await _repository.UpdateAsync(task, cancellationToken);
+                            await _repository.UpdateAsync(task, stop.Token);
                         }
                     }
                     else
@@ -186,12 +210,16 @@ public sealed class StartDownloadCommandHandler
 
             await Task.WhenAll(workerTasks);
             cancellationToken.ThrowIfCancellationRequested();
+            EnsureFileExists();
 
             // 1. Worker'lar bittiğinde dosya tanıtıcısını (handle) HEMEN KAPAT.
             // Bu sayede Windows ve harici programlar (WinRAR, 7-Zip, oynatıcılar) dosyaya derhal erişebilir.
-            _fileStorage.CloseHandle(task.DestinationFilePath);
+            _fileStorage.FinishFile(task.DestinationFilePath);
 
             task.Complete();
+
+            // Özet ve tarama büyük dosyada uzun sürer; arayüz indirmenin bittiğini beklemeden göstersin
+            ReportProgress(DownloadSpeed.Zero);
 
             // Dosya tamamlandı: SHA-256 hash hesaplama ve otomatik VirusTotal güvenlik taraması
             if (_hashCalculator != null)
@@ -209,7 +237,7 @@ public sealed class StartDownloadCommandHandler
             await _repository.UpdateAsync(task, CancellationToken.None);
             ReportProgress(DownloadSpeed.Zero);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!fileMissing)
         {
             _fileStorage.CloseHandle(task.DestinationFilePath);
             task.Pause();
@@ -219,7 +247,7 @@ public sealed class StartDownloadCommandHandler
         catch (Exception ex)
         {
             _fileStorage.CloseHandle(task.DestinationFilePath);
-            task.Fail(ex.Message);
+            task.Fail(fileMissing ? FileMissingReason : ex.Message);
             await _repository.UpdateAsync(task, CancellationToken.None);
             ReportProgress(DownloadSpeed.Zero);
             throw;

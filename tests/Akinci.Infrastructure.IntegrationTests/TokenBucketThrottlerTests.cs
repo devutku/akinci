@@ -37,6 +37,31 @@ public class TokenBucketThrottlerTests
     }
 
     [Fact]
+    public async Task ThrottleAsync_WhenBlockIsLargerThanTheLimit_StillPassesAtTheLimitedRate()
+    {
+        const int limit = 50 * 1024;
+        var throttler = new TokenBucketThrottler(limit);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+
+        var sw = Stopwatch.StartNew();
+        for (int i = 0; i < 3; i++) await throttler.ThrottleAsync(2 * limit, timeout.Token); // Ağdan gelen blok 128 KB'a kadar çıkar
+
+        Assert.InRange(sw.ElapsedMilliseconds, 3500, 6000); // 300 KB, 50 KB/sn; ilk saniyenin hakkı hazır, son bloğunki borç
+    }
+
+    [Fact]
+    public async Task LimitLifted_ReleasesWaitingBlocksAtOnce()
+    {
+        var throttler = new TokenBucketThrottler(1024);
+        await throttler.ThrottleAsync(1024);
+        var waiting = throttler.ThrottleAsync(1024 * 1024).AsTask();
+
+        throttler.LimitBytesPerSecond = 0;
+
+        await waiting.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
     public async Task ThrottleAsync_WhenDynamicLimitUpdated_ReflectsNewRate()
     {
         var throttler = new TokenBucketThrottler(10 * 1024); // 10 KB/s

@@ -41,8 +41,8 @@ public partial class InstallExtensionDialog : Window
             var txt = this.FindControl<TextBlock>("TxtStatus");
             if (txt != null)
             {
-                txt.Text = "Kayıt defteri yazılırken yetki hatası oluştu. Lütfen Akıncı'yı yönetici olarak çalıştırın.";
-                txt.Foreground = Avalonia.Media.Brushes.Red;
+                txt.Text = "Kurulum kayıt defterine yazamadı. Akıncı'yı yönetici olarak açıp yeniden dene.";
+                txt.Classes.Add("error");
             }
         }
     }

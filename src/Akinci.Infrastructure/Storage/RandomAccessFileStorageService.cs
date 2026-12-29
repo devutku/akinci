@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using Akinci.Application.Ports;
 using Microsoft.Win32.SafeHandles;
 
@@ -9,6 +10,9 @@ namespace Akinci.Infrastructure.Storage;
 /// </summary>
 public sealed class RandomAccessFileStorageService : IFileStorageService, IDisposable
 {
+    private const uint FsctlSetSparse = 0x900C4;
+    private const uint InvalidFileSize = 0xFFFFFFFF;
+
     private readonly ConcurrentDictionary<string, SafeFileHandle> _openHandles = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
@@ -24,12 +28,14 @@ public sealed class RandomAccessFileStorageService : IFileStorageService, IDispo
                 Directory.CreateDirectory(directory);
             }
 
-            return File.OpenHandle(
+            var handle = File.OpenHandle(
                 path,
                 FileMode.OpenOrCreate,
                 FileAccess.ReadWrite,
                 FileShare.ReadWrite | FileShare.Delete,
                 FileOptions.Asynchronous);
+            SetSparse(path, true);
+            return handle;
         });
     }
 
@@ -74,6 +80,54 @@ public sealed class RandomAccessFileStorageService : IFileStorageService, IDispo
             handle.Dispose();
         }
     }
+
+    public void FinishFile(string filePath)
+    {
+        CloseHandle(filePath);
+        SetSparse(filePath, false); // Windows seyrek ISO dosyasını sürücü olarak bağlamaz
+    }
+
+    public long GetAllocatedSize(string filePath)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            uint low = GetCompressedFileSize(filePath, out uint high);
+            if (low != InvalidFileSize || Marshal.GetLastPInvokeError() == 0)
+            {
+                return ((long)high << 32) | low;
+            }
+        }
+
+        return GetFileSize(filePath);
+    }
+
+    /// <summary>
+    /// Seyrek olmayan dosyada NTFS, ileri bir ofsete ilk yazmada aradaki boşluğu sıfırlarla doldurur. 100 GB'lık dosyada
+    /// bu iş dakikalar sürer ve iptal edilemez; indirme başlamıyor, duraklat ve sil çalışmıyor gibi görünür.
+    /// FAT32 ve exFAT seyrek dosyayı desteklemez, orada çağrı etkisizdir.
+    /// </summary>
+    private static void SetSparse(string filePath, bool sparse)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        try
+        {
+            using var handle = File.OpenHandle(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+            DeviceIoControl(handle, FsctlSetSparse, [(byte)(sparse ? 1 : 0)], 1, IntPtr.Zero, 0, out _, IntPtr.Zero);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Yalnızca hız kaybettirir; indirmeyi durdurmaya değmez
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(
+        SafeFileHandle device, uint controlCode, byte[] input, int inputSize, IntPtr output, int outputSize, out int returned, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetCompressedFileSizeW", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern uint GetCompressedFileSize(string fileName, out uint high);
 
     public long? GetAvailableFreeSpace(string directoryPath)
     {

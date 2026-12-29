@@ -19,7 +19,7 @@ public sealed class DownloadTask
     public DownloadStatus Status { get; private set; }
     public string? FailureReason { get; private set; }
 
-    public DateTime CreatedAt { get; }
+    public DateTime CreatedAt { get; private set; }
     public DateTime? StartedAt { get; private set; }
     public DateTime? PausedAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
@@ -211,6 +211,17 @@ public sealed class DownloadTask
     {
         _chunks.Clear();
         _chunks.AddRange(chunks.OrderBy(c => c.Index));
+    }
+
+    /// <summary>
+    /// Kalıcı depodan okunan zaman damgalarını geri yükler.
+    /// </summary>
+    public void RestoreTimestamps(DateTime createdAt, DateTime? startedAt, DateTime? pausedAt, DateTime? completedAt)
+    {
+        CreatedAt = createdAt;
+        StartedAt = startedAt;
+        PausedAt = pausedAt;
+        CompletedAt = completedAt;
     }
 
     private readonly object _chunkLock = new();

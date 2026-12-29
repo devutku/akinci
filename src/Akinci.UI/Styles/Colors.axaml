@@ -1,0 +1,56 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Saira uygulamayla gelir (Assets/Fonts, SIL OFL 1.1). Onda olmayan harfler için sıradakiler kullanılır. -->
+    <FontFamily x:Key="UiFont">avares://Akinci/Assets/Fonts#Saira, Bahnschrift, Segoe UI</FontFamily>
+
+    <!-- Renkler Akıncı logosundan: mürekkep = kartalın gövdesi, buz = güvercin,
+         deniz yeşili = indirme oku, altın = kartalın gagası. -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="GroundBrush" Color="#20212B" />
+            <SolidColorBrush x:Key="RailBrush" Color="#191A23" />
+            <SolidColorBrush x:Key="RaiseBrush" Color="#2D2F3C" />
+            <SolidColorBrush x:Key="RowHoverBrush" Color="#262833" />
+            <SolidColorBrush x:Key="LineBrush" Color="#383A49" />
+            <SolidColorBrush x:Key="LineHoverBrush" Color="#545763" />
+            <SolidColorBrush x:Key="TextBrush" Color="#EAF0F4" />
+            <SolidColorBrush x:Key="MutedBrush" Color="#A9B0C0" />
+            <SolidColorBrush x:Key="FlowBrush" Color="#5FA9A6" />
+            <SolidColorBrush x:Key="FlowHighBrush" Color="#8FCBC4" />
+            <SolidColorBrush x:Key="FlowTextBrush" Color="#8FCBC4" />
+            <SolidColorBrush x:Key="TrackBrush" Color="#383C4A" />
+            <SolidColorBrush x:Key="IdleBrush" Color="#868DA0" />
+            <SolidColorBrush x:Key="IdleHighBrush" Color="#A0A7B8" />
+            <SolidColorBrush x:Key="GoldBrush" Color="#E3B05C" />
+            <SolidColorBrush x:Key="GoldHighBrush" Color="#EFC57E" />
+            <SolidColorBrush x:Key="GoldInkBrush" Color="#221809" />
+            <SolidColorBrush x:Key="BadBrush" Color="#F49A84" />
+            <SolidColorBrush x:Key="BadSoftBrush" Color="#33F49A84" />
+            <SolidColorBrush x:Key="GoodBrush" Color="#8FCBC4" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="GroundBrush" Color="#F7F9FB" />
+            <SolidColorBrush x:Key="RailBrush" Color="#E6EDF1" />
+            <SolidColorBrush x:Key="RaiseBrush" Color="#DBE4E9" />
+            <SolidColorBrush x:Key="RowHoverBrush" Color="#EBF0F3" />
+            <SolidColorBrush x:Key="LineBrush" Color="#CAD5DB" />
+            <SolidColorBrush x:Key="LineHoverBrush" Color="#AFBAC1" />
+            <SolidColorBrush x:Key="TextBrush" Color="#23252F" />
+            <SolidColorBrush x:Key="MutedBrush" Color="#545B6B" />
+            <SolidColorBrush x:Key="FlowBrush" Color="#2C7C80" />
+            <SolidColorBrush x:Key="FlowHighBrush" Color="#4C9B9B" />
+            <SolidColorBrush x:Key="FlowTextBrush" Color="#2C7C80" />
+            <SolidColorBrush x:Key="TrackBrush" Color="#D2DDE2" />
+            <SolidColorBrush x:Key="IdleBrush" Color="#6B7586" />
+            <SolidColorBrush x:Key="IdleHighBrush" Color="#838C9C" />
+            <SolidColorBrush x:Key="GoldBrush" Color="#E2A748" />
+            <SolidColorBrush x:Key="GoldHighBrush" Color="#EDBB68" />
+            <SolidColorBrush x:Key="GoldInkBrush" Color="#221809" />
+            <SolidColorBrush x:Key="BadBrush" Color="#A93A22" />
+            <SolidColorBrush x:Key="BadSoftBrush" Color="#26A93A22" />
+            <SolidColorBrush x:Key="GoodBrush" Color="#256D70" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
