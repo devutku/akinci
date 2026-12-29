@@ -25,6 +25,7 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 - **Yerel Bağlantı Noktası Yalnızca Akıncı Eklentisini Kabul Eder:** Önceden kurulu herhangi bir eklenti indirme ekleyebiliyordu.
 
 ### 🐛 Düzeltilenler (Fixed)
+- **Duraklatınca Bekleme:** Windows'ta büyük dosyalar artık seyrek (sparse) oluşturulur; parçalar arasındaki boşluk sıfırla doldurulmadığı için indirme hemen hızlanır ve hemen duraklar. Duraklatma sürerken satırda "Duraklatılıyor…" yazar.
 - **"Yeniden Başlat" Dosyayı Siliyordu:** Tamamlanmış bir indirme yeniden başlatıldığında dosya siliniyor ama yeniden inmiyordu. Artık gerçekten yeniden iner; bağlantı çalışmıyorsa mevcut dosya korunur.
 - **"Dosyayı ve Listeyi Sil" Başka Dosyaları da Siliyordu:** Adı indirilen dosyanın adıyla başlayan dosyalara (ör. `arsiv.zip.notlar.txt`) artık dokunulmaz.
 - **Hatalı Bağlantı Uygulamayı Kapatıyordu:** 404 veren veya ulaşılamayan bir bağlantı eklendiğinde bildirim gösterilir.
