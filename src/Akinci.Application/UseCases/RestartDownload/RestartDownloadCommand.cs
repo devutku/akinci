@@ -1,3 +1,4 @@
+using Akinci.Application.Exceptions;
 using Akinci.Application.Ports;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
@@ -5,7 +6,8 @@ using Akinci.Domain.Exceptions;
 
 namespace Akinci.Application.UseCases.RestartDownload;
 
-public sealed record RestartDownloadCommand(Guid TaskId);
+/// <param name="MaxConnections">Devralmalar parça sayısını şişirdiği için yeni indirmenin en çok kaç bağlantıyla başlayacağı.</param>
+public sealed record RestartDownloadCommand(Guid TaskId, int MaxConnections = 32);
 
 /// <summary>
 /// Bir indirmeyi, tamamlanmış olsa bile, en baştan indirilecek hâle getirir.
@@ -13,8 +15,6 @@ public sealed record RestartDownloadCommand(Guid TaskId);
 /// </summary>
 public sealed class RestartDownloadCommandHandler
 {
-    private const int MaxConnections = 32;
-
     private readonly IHttpMetadataService _metadataService;
     private readonly IDownloadRepository _repository;
     private readonly IFileStorageService _fileStorage;
@@ -40,13 +40,17 @@ public sealed class RestartDownloadCommandHandler
         }
 
         var metadata = await _metadataService.GetMetadataAsync(task.Url, task.Credentials, cancellationToken);
+        if (metadata.IsWebPageInsteadOf(task.DestinationFilePath))
+        {
+            throw new HtmlInsteadOfFileException();
+        }
 
         task.StartOver(
             metadata.ContentLength,
             metadata.SupportsRangeRequests,
             metadata.ETag,
             metadata.LastModified,
-            Math.Clamp(task.Chunks.Count, 1, MaxConnections));
+            Math.Clamp(task.Chunks.Count, 1, Math.Max(1, command.MaxConnections)));
 
         _fileStorage.DeleteFile(task.DestinationFilePath);
         await _fileStorage.PreAllocateAsync(task.DestinationFilePath, Math.Max(0, metadata.ContentLength ?? 0), cancellationToken);

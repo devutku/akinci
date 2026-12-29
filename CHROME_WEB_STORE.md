@@ -65,6 +65,9 @@ Bu kimlik, masaüstü uygulamasının Native Messaging izin listesinde bulunmal�
 | `cookies` | Reads the cookies of the download's site and forwards them to the local Akıncı app so downloads that require a signed-in session work. Cookies are never sent anywhere else. |
 | `webRequest` | Observes response headers (read-only, no blocking or modification) to detect HLS/DASH video stream manifests so a download button can be shown on the page. |
 | `contextMenus` | Adds the "Download with Akıncı" item to the right-click menu for links and media. |
+| `storage` | Saves two on/off choices the user makes in the extension popup: whether to catch downloads and whether to offer a download when a link is copied. Nothing else is stored. |
+| `activeTab` | When the user clicks "scan this page" in the popup, gives access to the current tab only, to list the file links on that page. |
+| `scripting` | Runs the bundled function that collects the file links on the current page, only after the user clicks the scan button in the popup. No remote code. |
 | `nativeMessaging` | Communicates with the Akıncı desktop app installed on the same computer, which performs the downloads. |
 | Host permissions (`<all_urls>`) | Downloads and video streams can come from any website. Needed to read cookies for any download host, observe stream responses, and show the download button on any page. |
 | Host permission `http://127.0.0.1:49500/*` | Local fallback channel to the Akıncı desktop app when Native Messaging is not available. Only reachable from the same computer. |

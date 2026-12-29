@@ -19,7 +19,7 @@ public sealed class DownloadTask
     public DownloadStatus Status { get; private set; }
     public string? FailureReason { get; private set; }
 
-    public DateTime CreatedAt { get; }
+    public DateTime CreatedAt { get; private set; }
     public DateTime? StartedAt { get; private set; }
     public DateTime? PausedAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
@@ -158,6 +158,34 @@ public sealed class DownloadTask
     }
 
     /// <summary>
+    /// Süresi dolan veya yenilenmesi gereken indirme URL'sini (ve varsa oturum bilgilerini) günceller.
+    /// İndirme devam ediyorken URL değiştirilemez (önce duraklatılmalıdır).
+    /// Hata vermiş bir görev güncellendiğinde hata temizlenerek Duraklatıldı durumuna alınır.
+    /// Dosya sürümü bilgisi eski adrese ait olduğu için silinir: yeni sunucunun farklı ETag'i dosya değişmiş sanılmasın.
+    /// </summary>
+    public void UpdateUrl(DownloadUrl newUrl, DownloadCredentials? credentials = null)
+    {
+        if (Status == DownloadStatus.Downloading)
+        {
+            throw new DomainException("Devam eden bir indirme sırasında URL güncellenemez. Önce indirmeyi duraklatın.");
+        }
+
+        Url = newUrl ?? throw new ArgumentNullException(nameof(newUrl));
+        SetRemoteVersion(null, null);
+
+        if (credentials != null)
+        {
+            Credentials = credentials;
+        }
+
+        if (Status == DownloadStatus.Failed)
+        {
+            FailureReason = null;
+            Status = DownloadStatus.Paused;
+        }
+    }
+
+    /// <summary>
     /// İndirme tamamlandığında hesaplanan SHA-256 hash değerini atar.
     /// </summary>
     public void SetSha256(string sha256)
@@ -237,6 +265,17 @@ public sealed class DownloadTask
     {
         _chunks.Clear();
         _chunks.AddRange(chunks.OrderBy(c => c.Index));
+    }
+
+    /// <summary>
+    /// Kalıcı depodan okunan zaman damgalarını geri yükler.
+    /// </summary>
+    public void RestoreTimestamps(DateTime createdAt, DateTime? startedAt, DateTime? pausedAt, DateTime? completedAt)
+    {
+        CreatedAt = createdAt;
+        StartedAt = startedAt;
+        PausedAt = pausedAt;
+        CompletedAt = completedAt;
     }
 
     private readonly object _chunkLock = new();

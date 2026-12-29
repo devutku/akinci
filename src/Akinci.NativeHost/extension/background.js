@@ -15,8 +15,21 @@ const TARGET_EXTENSIONS = [
   ".pdf", ".bin", ".rom"
 ];
 
+let interceptDownloadsEnabled = true;
+chrome.storage.local.get(["interceptDownloads"], (data) => {
+  if (data && data.interceptDownloads !== undefined) {
+    interceptDownloadsEnabled = data.interceptDownloads;
+  }
+});
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.interceptDownloads) {
+    interceptDownloadsEnabled = changes.interceptDownloads.newValue;
+  }
+});
+
 // Dosya adı veya URL eşleşiyor mu kontrolü
 function shouldIntercept(filename, url) {
+  if (!interceptDownloadsEnabled) return false;
   const target = (filename || url || "").toLowerCase().split("?")[0].split("#")[0];
   return TARGET_EXTENSIONS.some(ext => target.endsWith(ext));
 }

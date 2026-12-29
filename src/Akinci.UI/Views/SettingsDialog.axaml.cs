@@ -12,13 +12,7 @@ public partial class SettingsDialog : Window
     {
         InitializeComponent();
         DialogPlacement.KeepOnScreen(this);
-
-        // Sürüm, proje dosyasındaki <Version> değerinden okunur (elle güncellemeye gerek kalmaz)
-        var version = typeof(SettingsDialog).Assembly.GetName().Version;
-        if (version != null && this.FindControl<TextBlock>("TxtVersion") is { } txtVersion)
-        {
-            txtVersion.Text = Strings.AboutNameWithVersion(version.ToString(3));
-        }
+        TxtVersion.Text = $"Akıncı {typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3)}";
     }
 
     private async void OnBrowseFolderClick(object? sender, RoutedEventArgs e)
@@ -27,7 +21,7 @@ public partial class SettingsDialog : Window
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = Strings.ChooseDefaultFolder,
+                Title = Strings.ChooseDownloadFolder,
                 AllowMultiple = false
             });
 

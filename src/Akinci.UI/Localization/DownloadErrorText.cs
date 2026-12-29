@@ -36,6 +36,9 @@ public static class DownloadErrorText
             InsufficientDiskSpaceException disk => Strings.ErrorInsufficientDiskSpace(
                 InsufficientDiskSpaceException.FormatBytes(disk.RequiredBytes),
                 InsufficientDiskSpaceException.FormatBytes(disk.AvailableBytes)),
+            DifferentFileException file => Strings.ErrorDifferentFile(
+                InsufficientDiskSpaceException.FormatBytes(file.ExpectedBytes),
+                InsufficientDiskSpaceException.FormatBytes(file.ActualBytes)),
             HlsStreamException { Failure: HlsStreamFailure.UnsupportedEncryption } => Strings.ErrorHlsEncryption,
             HlsStreamException => Strings.ErrorHlsNoSegments,
             TimeoutException => Strings.ErrorServerStalled,

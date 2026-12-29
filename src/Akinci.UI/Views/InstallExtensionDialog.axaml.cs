@@ -39,12 +39,8 @@ public partial class InstallExtensionDialog : Window
         }
         else
         {
-            var txt = this.FindControl<TextBlock>("TxtStatus");
-            if (txt != null)
-            {
-                txt.Text = result.Error ?? Strings.ExtensionInstallFailedGeneric;
-                txt.Foreground = Avalonia.Media.Brushes.Red;
-            }
+            TxtStatus.Text = result.Error ?? Strings.ExtensionInstallFailedGeneric;
+            TxtStatus.Classes.Add("error");
         }
     }
 

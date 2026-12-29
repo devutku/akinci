@@ -1,9 +1,51 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Akinci.UI.ViewModels"
              x:Class="Akinci.UI.App"
              RequestedThemeVariant="Dark">
 
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="/Styles/Colors.axaml" />
+                <ResourceInclude Source="/Styles/Icons.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.DataTemplates>
+        <!-- Sol alttaki kısa bildirim -->
+        <DataTemplate x:DataType="vm:ToastViewModel">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap" />
+                </StackPanel>
+                <!-- Yazı TextBlock olmalı: bildirim yöneticisi düz metne kendi 12 px boşluklu şablonunu uygular -->
+                <Button Grid.Column="1" Classes="toast" Command="{Binding RunCommand}" IsVisible="{Binding HasAction}">
+                    <TextBlock Text="{Binding ActionLabel}" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+    </Application.DataTemplates>
+
     <Application.Styles>
-        <FluentTheme />
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Dark" Accent="#E3B05C" RegionColor="#20212B" ErrorText="#F49A84"
+                                       BaseHigh="#EAF0F4" BaseMediumHigh="#C9D0DB" BaseMedium="#A9B0C0" BaseMediumLow="#868DA0" BaseLow="#383A49"
+                                       AltHigh="#191A23" AltMediumHigh="#191A23" AltMedium="#191A23" AltMediumLow="#191A23" AltLow="#191A23"
+                                       ChromeHigh="#545763" ChromeMedium="#2D2F3C" ChromeMediumLow="#191A23" ChromeLow="#191A23" ChromeAltLow="#A9B0C0"
+                                       ChromeDisabledHigh="#2D2F3C" ChromeDisabledLow="#868DA0" ChromeGray="#868DA0"
+                                       ListLow="#2D2F3C" ListMedium="#383A49" />
+                <ColorPaletteResources x:Key="Light" Accent="#E2A748" RegionColor="#F7F9FB" ErrorText="#A93A22"
+                                       BaseHigh="#23252F" BaseMediumHigh="#3C404D" BaseMedium="#545B6B" BaseMediumLow="#6B7586" BaseLow="#CAD5DB"
+                                       AltHigh="#F7F9FB" AltMediumHigh="#F7F9FB" AltMedium="#F7F9FB" AltMediumLow="#F7F9FB" AltLow="#F7F9FB"
+                                       ChromeHigh="#AFBAC1" ChromeMedium="#DBE4E9" ChromeMediumLow="#E6EDF1" ChromeLow="#E6EDF1" ChromeAltLow="#545B6B"
+                                       ChromeDisabledHigh="#DBE4E9" ChromeDisabledLow="#6B7586" ChromeGray="#6B7586"
+                                       ListLow="#DBE4E9" ListMedium="#CAD5DB" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+        <StyleInclude Source="/Styles/Controls.axaml" />
     </Application.Styles>
 </Application>

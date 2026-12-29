@@ -199,8 +199,8 @@ public sealed class IpcServerService : IAsyncDisposable
                         credentials);
 
                     _notificationService.ShowNotification(
-                        Localization.Strings.BrowserDownloadAddedTitle,
-                        Localization.Strings.BrowserDownloadAddedBody(downloadReq.CustomFileName ?? downloadReq.Url),
+                        Localization.Strings.BrowserDownloadAdded,
+                        downloadReq.CustomFileName ?? downloadReq.Url,
                         Application.Ports.NotificationType.Success);
 
                     response.StatusCode = (int)HttpStatusCode.OK;

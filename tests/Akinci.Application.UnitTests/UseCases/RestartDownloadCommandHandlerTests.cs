@@ -1,4 +1,5 @@
 using Akinci.Application.DTOs;
+using Akinci.Application.Exceptions;
 using Akinci.Application.Ports;
 using Akinci.Application.UnitTests.Fakes;
 using Akinci.Application.UseCases.RestartDownload;
@@ -75,6 +76,37 @@ public class RestartDownloadCommandHandlerTests
         Assert.Equal(DownloadStatus.Completed, task.Status);
         Assert.Equal((byte)expectedFirstByte, _storage.Files[FilePath][0]);
         Assert.Equal(0xBB, _storage.Files[FilePath][999]);
+    }
+
+    /// <summary>Süresi dolan bağlantı 200 ile bir giriş sayfası döndürür; ne inen kısım ne de bitmiş dosya bunun için silinir.</summary>
+    [Fact]
+    public async Task ExpiredLinkReturningAWebPage_LosesNothing()
+    {
+        var task = await AddTaskAsync(1000);
+        task.Chunks[0].AdvanceOffset(task.Chunks[0].Range.TotalBytes);
+        _metadata.MetadataToReturn = new FileMetadataDto(300, false, null, null, "text/html");
+        _downloader.SimulateFailure = true;
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => new StartDownloadCommandHandler(_repository, _downloader, _storage, metadataService: _metadata)
+            .HandleAsync(new StartDownloadCommand(task.Id)));
+        await Assert.ThrowsAsync<HtmlInsteadOfFileException>(() => new RestartDownloadCommandHandler(_metadata, _repository, _storage)
+            .HandleAsync(new RestartDownloadCommand(task.Id)));
+
+        Assert.Equal(1000, task.TotalBytes);
+        Assert.Equal(250, task.DownloadedBytes);
+        Assert.True(_storage.FileExists(FilePath));
+    }
+
+    [Fact]
+    public async Task Restart_OpensAtMostTheGivenNumberOfConnections()
+    {
+        var task = await AddTaskAsync(1000);
+        _metadata.MetadataToReturn = new FileMetadataDto(1000, true, null, null, null);
+
+        await new RestartDownloadCommandHandler(_metadata, _repository, _storage)
+            .HandleAsync(new RestartDownloadCommand(task.Id, MaxConnections: 2));
+
+        Assert.Equal(2, task.Chunks.Count);
     }
 
     [Fact]

@@ -29,6 +29,29 @@ public class RandomAccessFileStorageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FarWrite_DoesNotFillTheGapAndFinishedFileIsOrdinary()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var filePath = Path.Combine(_tempDirectory, "seyrek.bin");
+        const int size = 64 * 1024 * 1024;
+        byte[] end = new byte[128 * 1024];
+        RandomNumberGenerator.Fill(end);
+
+        await _storageService.PreAllocateAsync(filePath, size);
+        await _storageService.WriteAtAsync(filePath, size - end.Length, end);
+
+        Assert.Equal(size, _storageService.GetFileSize(filePath));
+        Assert.True(_storageService.GetAllocatedSize(filePath) < 4 * 1024 * 1024, "aradaki boşluk diske yazılmış");
+
+        await _storageService.WriteAtAsync(filePath, 0, new byte[size - end.Length]);
+        _storageService.FinishFile(filePath);
+
+        Assert.False(File.GetAttributes(filePath).HasFlag(FileAttributes.SparseFile));
+        Assert.Equal(end, (await File.ReadAllBytesAsync(filePath))[^end.Length..]);
+    }
+
+    [Fact]
     public async Task WriteAtAsync_ConcurrentWritesAtDifferentOffsets_ProducesIdenticalData()
     {
         var filePath = Path.Combine(_tempDirectory, "concurrent.bin");

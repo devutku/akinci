@@ -6,11 +6,14 @@ using Akinci.Application.UseCases.RestartDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.ScanSecurity;
 using Akinci.Application.UseCases.StartDownload;
+using Akinci.Application.UseCases.UpdateDownloadUrl;
 using Akinci.Infrastructure.Adapters;
 using Akinci.Infrastructure.Persistence;
 using Akinci.Infrastructure.Resilience;
+using Akinci.Infrastructure.Power;
 using Akinci.Infrastructure.Security;
 using Akinci.Infrastructure.Storage;
+using Akinci.Infrastructure.SystemActions;
 using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Akinci.UI.ViewModels;
@@ -18,6 +21,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Akinci.UI;
@@ -48,8 +52,8 @@ public partial class App : Avalonia.Application
             var notificationService = Services.GetRequiredService<DesktopNotificationService>();
             var ipcServer = Services.GetRequiredService<IpcServerService>();
 
-            var throttler = Services.GetRequiredService<IBandwidthThrottler>();
-            var mainWindow = new MainWindow(mainWindowVm, settingsService, notificationService, throttler);
+            BottomBarViewModel.ApplyTheme(settingsService.Current);
+            var mainWindow = new MainWindow(mainWindowVm, settingsService, notificationService);
             desktop.MainWindow = mainWindow;
 
             _desktop = desktop;
@@ -57,15 +61,20 @@ public partial class App : Avalonia.Application
             _mainWindowVm = mainWindowVm;
 
             // Kurulum programı / ikinci örnek tarafından gönderilen yerel kontrol komutları
-            ipcServer.ShutdownRequested = () => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(RequestGracefulShutdownAsync);
-            ipcServer.ActivateRequested = () => Avalonia.Threading.Dispatcher.UIThread.Post(ShowMainWindow);
+            ipcServer.ShutdownRequested = () => Dispatcher.UIThread.InvokeAsync(RequestGracefulShutdownAsync);
+            ipcServer.ActivateRequested = () => Dispatcher.UIThread.Post(ShowMainWindow);
 
             // Arka plan IPC HTTP sunucusunu başlat (Tarayıcı eklentisi ve NativeHost dinleyici)
             ipcServer.Start();
             desktop.Exit += async (_, _) => await ipcServer.DisposeAsync();
 
+            // Akıllı Zamanlayıcı ve Güç Yönetim Servisini Başlat
+            var schedulerService = Services.GetRequiredService<DownloadSchedulerService>();
+            schedulerService.Start();
+            desktop.Exit += (_, _) => schedulerService.Dispose();
+
             // Sistem Tepsisi (TrayIcon) Yapılandırması
-            SetupTrayIcon(mainWindowVm);
+            SetupTrayIcon(mainWindow, mainWindowVm);
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -78,7 +87,7 @@ public partial class App : Avalonia.Application
 
     /// <summary>
     /// Devam eden indirmeleri duraklatıp kaydeder ve uygulamayı tamamen kapatır (tepsiye küçülmez).
-    /// Tepsideki "Çıkış" ve kurulum programının gönderdiği "shutdown" komutu bu yolu kullanır.
+    /// Tepsideki çıkış, "hepsi bitince Akıncı'yı kapat" ve kurulum programının "shutdown" komutu bu yolu kullanır.
     /// </summary>
     public async Task RequestGracefulShutdownAsync()
     {
@@ -89,13 +98,8 @@ public partial class App : Avalonia.Application
 
         _shutdownInProgress = true;
 
-        // Kapanış sırasında kuyruk yeni indirme başlatmasın; ardından indirmeleri duraklat (en fazla 5 sn)
-        _mainWindowVm.SuspendQueue();
-        var pauseAll = _mainWindowVm.PauseAllAsync();
-        await Task.WhenAny(pauseAll, Task.Delay(TimeSpan.FromSeconds(5)));
-
-        // İptal edilen indirme işleyicilerinin son parça ofsetlerini kaydetmesine kısa bir süre tanı
-        await Task.Delay(500);
+        // Motor son parça ofsetlerini yazana kadar bekle, takılan bir bağlantı için en fazla 5 sn
+        await Task.WhenAny(_mainWindowVm.PauseForShutdownAsync(), Task.Delay(TimeSpan.FromSeconds(5)));
 
         _mainWindow.AllowClose = true;
         _desktop.Shutdown();
@@ -113,12 +117,12 @@ public partial class App : Avalonia.Application
         _mainWindow.Activate();
     }
 
-    private void SetupTrayIcon(MainWindowViewModel mainWindowVm)
+    private void SetupTrayIcon(MainWindow mainWindow, MainWindowViewModel mainWindowVm)
     {
         var trayIcon = new TrayIcon
         {
-            ToolTipText = Strings.TrayTooltip,
-            Icon = _mainWindow!.Icon,
+            ToolTipText = "Akıncı",
+            Icon = mainWindow.Icon,
             IsVisible = true
         };
 
@@ -151,20 +155,18 @@ public partial class App : Avalonia.Application
         TrayIcon.SetIcons(this, icons);
     }
 
-    private static void ConfigureServices(IServiceCollection services)
+    /// <param name="dataDirectory">Ayarların ve veritabanının klasörü. Verilmezse kullanıcı klasöründeki .akinci.</param>
+    internal static void ConfigureServices(IServiceCollection services, string? dataDirectory = null)
     {
+        dataDirectory ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".akinci");
+
         // 1. Ayar Servisi
-        var settingsService = new SettingsService();
-        services.AddSingleton(settingsService);
+        services.AddSingleton(new SettingsService(dataDirectory));
 
         // 2. Altyapı Katmanı (Infrastructure)
         services.AddSingleton<IFileStorageService, RandomAccessFileStorageService>();
 
-        var dbPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".akinci",
-            "downloads.db");
-        services.AddSingleton<IDownloadRepository>(_ => new SqliteDownloadRepository(dbPath));
+        services.AddSingleton<IDownloadRepository>(_ => new SqliteDownloadRepository(Path.Combine(dataDirectory, "downloads.db")));
 
         services.AddSingleton<IHttpMetadataService, ProtocolMetadataService>();
         services.AddSingleton<IChunkDownloader, ProtocolChunkDownloader>();
@@ -204,6 +206,13 @@ public partial class App : Avalonia.Application
             sp.GetRequiredService<IHttpMetadataService>()));
         services.AddTransient<ScanFileSecurityCommandHandler>();
         services.AddTransient<RecoverInterruptedDownloadsCommandHandler>();
+        services.AddTransient<UpdateDownloadUrlCommandHandler>();
+
+        services.AddSingleton<IPowerManagementService, WindowsPowerManagementService>();
+        services.AddSingleton<INetworkConnectivityService, NetworkConnectivityService>();
+        services.AddSingleton<ISystemActionService>(_ => new SystemActionService(() =>
+            Dispatcher.UIThread.Post(async () => await ((App)Current!).RequestGracefulShutdownAsync())));
+        services.AddSingleton<DownloadSchedulerService>();
 
         // 4. UI ve Bildirim Servisleri & ViewModels
         services.AddSingleton<DesktopNotificationService>();

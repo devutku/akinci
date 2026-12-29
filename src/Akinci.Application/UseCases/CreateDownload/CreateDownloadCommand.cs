@@ -1,6 +1,7 @@
 using Akinci.Application.DTOs;
 using Akinci.Application.Ports;
 using Akinci.Domain.Entities;
+using Akinci.Domain.Enums;
 using Akinci.Domain.Exceptions;
 using Akinci.Domain.ValueObjects;
 
@@ -52,6 +53,12 @@ public sealed class CreateDownloadCommandHandler
         if (metadata.ContentLength is > 0)
         {
             var freeSpace = _fileStorage.GetAvailableFreeSpace(command.DestinationDirectory);
+            if (freeSpace.HasValue)
+            {
+                // Yarım indirmelerin daha yazılmamış kısmı da bu alandan gidecek
+                freeSpace = Math.Max(0, freeSpace.Value - await GetPromisedSpaceAsync(command.DestinationDirectory, cancellationToken));
+            }
+
             if (freeSpace.HasValue && freeSpace.Value < metadata.ContentLength.Value)
             {
                 throw new InsufficientDiskSpaceException(metadata.ContentLength.Value, freeSpace.Value);
@@ -78,6 +85,18 @@ public sealed class CreateDownloadCommandHandler
         await _repository.AddAsync(task, cancellationToken);
 
         return task;
+    }
+
+    private async Task<long> GetPromisedSpaceAsync(string directory, CancellationToken cancellationToken)
+    {
+        static string? RootOf(string path) => Path.GetPathRoot(Path.GetFullPath(path));
+
+        var root = RootOf(directory);
+        return (await _repository.GetAllAsync(cancellationToken))
+            .Where(t => t.Status != DownloadStatus.Completed && t.TotalBytes is > 0)
+            .Where(t => string.Equals(RootOf(t.DestinationFilePath), root, StringComparison.OrdinalIgnoreCase))
+            .Where(t => _fileStorage.FileExists(t.DestinationFilePath))
+            .Sum(t => Math.Max(0, t.TotalBytes!.Value - _fileStorage.GetAllocatedSize(t.DestinationFilePath)));
     }
 
     private string EnsureUniqueFilePath(string destinationPath)

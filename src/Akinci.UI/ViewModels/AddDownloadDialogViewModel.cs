@@ -10,13 +10,27 @@ public partial class AddDownloadDialogViewModel : ObservableObject
     private string _url = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetectedUrlText))]
     private int _detectedUrlCount;
-
-    public string DetectedUrlText => Strings.LinksDetected(DetectedUrlCount);
 
     [ObservableProperty]
     private string _submitButtonText = Strings.StartDownload;
+
+    /// <summary>Birden çok bağlantıda ilk üç dosyanın adı ve kalanların sayısı.</summary>
+    [ObservableProperty]
+    private string _detectedFiles = "";
+
+    /// <summary>Bağlantı olarak okunamayan ilk satır.</summary>
+    [ObservableProperty]
+    private string _unreadableLine = "";
+
+    public bool HasUrls => DetectedUrlCount > 0;
+    public bool HasSingleUrl => DetectedUrlCount == 1;
+    public bool HasManyUrls => DetectedUrlCount > 1;
+    public bool HasUnreadableLine => UnreadableLine.Length > 0;
+
+    /// <summary>Kaydırıcının altındaki örnek şerit.</summary>
+    public IReadOnlyList<ChunkSegment> ConnectionPreview =>
+        Enumerable.Repeat(new ChunkSegment(1, 0.38, null), Math.Max(1, Connections)).ToList();
 
     [ObservableProperty]
     private string _destinationDirectory;
@@ -45,7 +59,9 @@ public partial class AddDownloadDialogViewModel : ObservableObject
     public string[] AvailableAuthTypes { get; } = [Strings.AuthNone, "Basic", "NTLM", "Kerberos", "Negotiate"];
 
     public bool IsAuthRequired => SelectedAuthType != Strings.AuthNone;
-    public bool ShowDomainField => SelectedAuthType is "NTLM" or "Kerberos" or "Negotiate";
+    public bool IsWindowsAuth => SelectedAuthType is "NTLM" or "Kerberos" or "Negotiate";
+    public bool ShowAccountFields => IsAuthRequired && !(IsWindowsAuth && UseDefaultCredentials);
+    public bool ShowDomainField => IsWindowsAuth && !UseDefaultCredentials;
 
     public AddDownloadDialogViewModel(string defaultDirectory, int defaultConnections = 8, string? initialUrl = null)
     {
@@ -59,33 +75,46 @@ public partial class AddDownloadDialogViewModel : ObservableObject
 
     partial void OnUrlChanged(string value)
     {
-        var count = GetValidUrls().Count;
-        DetectedUrlCount = count;
-        SubmitButtonText = count > 1 ? Strings.StartDownloads(count) : Strings.StartDownload;
+        var urls = GetValidUrls();
+        DetectedUrlCount = urls.Count;
+        SubmitButtonText = urls.Count > 1 ? Strings.StartDownloads(urls.Count) : Strings.StartDownload;
+
+        var names = urls.Take(3).Select(u => DownloadUrl.Create(u).GetFileNameFromUrl()).ToList();
+        if (urls.Count > 3) names.Add(Strings.AndMoreFiles(urls.Count - 3));
+        DetectedFiles = string.Join('\n', names);
+
+        UnreadableLine = BatchUrlExpander.Expand(value).FirstOrDefault(line => !IsDownloadable(line)) ?? "";
+
+        OnPropertyChanged(nameof(HasUrls));
+        OnPropertyChanged(nameof(HasSingleUrl));
+        OnPropertyChanged(nameof(HasManyUrls));
+        OnPropertyChanged(nameof(HasUnreadableLine));
     }
+
+    partial void OnConnectionsChanged(int value) => OnPropertyChanged(nameof(ConnectionPreview));
+
+    partial void OnUseDefaultCredentialsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowAccountFields));
+        OnPropertyChanged(nameof(ShowDomainField));
+    }
+
+    private static bool IsDownloadable(string line) =>
+        Uri.TryCreate(line, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == "ftp" || uri.Scheme == "ftps");
 
     public List<string> GetValidUrls()
     {
         if (string.IsNullOrWhiteSpace(Url)) return [];
 
-        var lines = Url.Split(new[] { '\r', '\n', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var result = new List<string>();
-
-        foreach (var line in lines)
-        {
-            if (Uri.TryCreate(line, UriKind.Absolute, out var uri) &&
-                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == "ftp" || uri.Scheme == "ftps"))
-            {
-                result.Add(line);
-            }
-        }
-
-        return result;
+        return BatchUrlExpander.Expand(Url, maxItems: 500).Where(IsDownloadable).ToList();
     }
 
     partial void OnSelectedAuthTypeChanged(string value)
     {
         OnPropertyChanged(nameof(IsAuthRequired));
+        OnPropertyChanged(nameof(IsWindowsAuth));
+        OnPropertyChanged(nameof(ShowAccountFields));
         OnPropertyChanged(nameof(ShowDomainField));
     }
 
@@ -93,7 +122,7 @@ public partial class AddDownloadDialogViewModel : ObservableObject
     {
         if (SelectedAuthType == Strings.AuthNone) return null;
 
-        if (UseDefaultCredentials)
+        if (IsWindowsAuth && UseDefaultCredentials)
         {
             return SelectedAuthType switch
             {

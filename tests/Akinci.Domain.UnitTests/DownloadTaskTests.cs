@@ -138,4 +138,43 @@ public class DownloadTaskTests
         Assert.Equal(75, task.DownloadedBytes);
         Assert.Equal(37.5, task.ProgressPercentage);
     }
+
+    [Fact]
+    public void UpdateUrl_WhenPaused_UpdatesUrlSuccessfully()
+    {
+        var task = CreateDefaultTask(totalBytes: 200, supportsRange: true);
+        var newUrl = DownloadUrl.Create("https://cdn.example.com/refreshed-link.iso");
+
+        task.UpdateUrl(newUrl);
+
+        Assert.Equal("https://cdn.example.com/refreshed-link.iso", task.Url.Value);
+    }
+
+    [Fact]
+    public void UpdateUrl_WhenFailed_ClearsFailureAndTransitionsToPaused()
+    {
+        var task = CreateDefaultTask(totalBytes: 200, supportsRange: true);
+        task.Fail("HTTP 403 Forbidden - Link Expired");
+        Assert.Equal(DownloadStatus.Failed, task.Status);
+        Assert.NotNull(task.FailureReason);
+
+        var newUrl = DownloadUrl.Create("https://cdn.example.com/fresh-token.iso");
+        task.UpdateUrl(newUrl);
+
+        Assert.Equal("https://cdn.example.com/fresh-token.iso", task.Url.Value);
+        Assert.Equal(DownloadStatus.Paused, task.Status);
+        Assert.Null(task.FailureReason);
+    }
+
+    [Fact]
+    public void UpdateUrl_WhenDownloading_ThrowsDomainException()
+    {
+        var task = CreateDefaultTask(totalBytes: 200, supportsRange: true);
+        task.Start();
+
+        var newUrl = DownloadUrl.Create("https://cdn.example.com/new.iso");
+
+        var ex = Assert.Throws<DomainException>(() => task.UpdateUrl(newUrl));
+        Assert.Contains("önce indirmeyi duraklatın", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
 }

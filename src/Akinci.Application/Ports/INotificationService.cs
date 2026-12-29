@@ -14,4 +14,10 @@ public enum NotificationType
 public interface INotificationService
 {
     void ShowNotification(string title, string message, NotificationType type = NotificationType.Information);
+
+    /// <summary>
+    /// Üzerinde tek düğme taşıyan bildirim ("Aç", "Geri al"). Düğme gösteremeyen uygulamalar düz bildirim verir.
+    /// </summary>
+    void ShowNotification(string title, string message, NotificationType type, string actionLabel, Action action) =>
+        ShowNotification(title, message, type);
 }

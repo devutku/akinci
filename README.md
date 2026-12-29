@@ -37,6 +37,9 @@
 - **VirusTotal check:** when a download finishes, its SHA-256 hash is looked up against 70+ antivirus engines. The file itself is never uploaded.
 - **Browser integration:** a Chrome/Edge extension hands downloads over to Akıncı, adds *"Download with Akıncı"* to the context menu and detects HLS video streams.
 - **Speed limit & queue:** global bandwidth limit and a configurable number of simultaneous downloads.
+- **Schedule:** start and pause downloads at set hours, keep the computer awake while downloading, and shut down, sleep or quit when everything is done.
+- **Expired links:** paste a new link to the same file and the download continues with the parts you already have.
+- **Batch links:** write `[01-20]` in a link to add a numbered series at once.
 - **Enterprise networks:** Basic, NTLM, Kerberos and Negotiate (SPNEGO) authentication, plus your Windows sign-in credentials.
 - **Command line:** a separate CLI with a live per-part progress view.
 
@@ -125,12 +128,14 @@ Akinci/
 │   ├── Akinci.Application/        # Use cases, DTOs, port interfaces (hexagonal ports)
 │   ├── Akinci.Infrastructure/     # SocketsHttpHandler, RandomAccess I/O, SQLite WAL, VirusTotal API
 │   ├── Akinci.Cli/                # Terminal app with a live ASCII per-part progress view
-│   ├── Akinci.UI/                 # Avalonia UI, dark theme, MVVM, system tray
+│   ├── Akinci.UI/                 # Avalonia UI, dark and light theme, MVVM, system tray
 │   └── Akinci.NativeHost/         # Native Messaging host for Chrome/Edge/Firefox
 └── tests/
     ├── Akinci.Domain.UnitTests/
     ├── Akinci.Application.UnitTests/
-    └── Akinci.Infrastructure.IntegrationTests/
+    ├── Akinci.Infrastructure.IntegrationTests/
+    ├── Akinci.UI.UnitTests/
+    └── extension/                  # Browser extension tests (Node.js)
 ```
 
 ---
@@ -167,6 +172,8 @@ Akıncı uses a **dual license** that keeps the engine free to reuse while makin
   licensed under the **[MIT License](LICENSE-MIT)**, so developers can use the download engine in their own projects, including commercial ones.
 * **Desktop app and distributions (`Akinci.UI`, the CLI and bundled binaries):**
   licensed under the **[GNU General Public License v3.0 (GPLv3)](LICENSE)**.
+* **Typeface (Saira):**
+  bundled with the interface under the **[SIL Open Font License 1.1](src/Akinci.UI/Assets/Fonts/OFL.txt)**.
 
 > You can use the download engine freely as a library, but the Akıncı desktop app and anything derived from it must stay open source.
 

@@ -36,6 +36,16 @@ public interface IFileStorageService
     void CloseHandle(string filePath);
 
     /// <summary>
+    /// İndirme eksiksiz bitince çağrılır: tanıtıcıyı kapatır ve dosyayı diğer programların beklediği olağan haline getirir.
+    /// </summary>
+    void FinishFile(string filePath) => CloseHandle(filePath);
+
+    /// <summary>
+    /// Dosyanın diskte gerçekten kapladığı yer. Seyrek dosyada boyutundan küçüktür.
+    /// </summary>
+    long GetAllocatedSize(string filePath) => GetFileSize(filePath);
+
+    /// <summary>
     /// Belirtilen hedef dizinin bulunduğu sürücüdeki kullanılabilir boş alanı bayt cinsinden döner (erişilemezse null).
     /// </summary>
     long? GetAvailableFreeSpace(string directoryPath);

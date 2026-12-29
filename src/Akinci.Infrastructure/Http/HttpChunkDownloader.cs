@@ -76,6 +76,20 @@ public sealed class HttpChunkDownloader : IChunkDownloader
                     throw new ServerErrorStatusException(chunk.Index, response.StatusCode, response.ReasonPhrase);
                 }
 
+                // Web sayfası (HTML) koruması: Arşiv/Binary dosyası beklenirken HTML gelmesi durumu. Aralık denetiminden
+                // önce gelir: süresi dolan bağlantı devam ederken 200 ile giriş sayfası döndürür, çözümü yeni bağlantıdır
+                var mediaType = response.Content.Headers.ContentType?.MediaType;
+                if (mediaType != null && mediaType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase))
+                {
+                    var fn = url.GetFileNameFromUrl().ToLowerInvariant();
+                    if (fn.EndsWith(".rar") || fn.EndsWith(".zip") || fn.EndsWith(".7z") ||
+                        fn.EndsWith(".iso") || fn.EndsWith(".exe") || fn.EndsWith(".bin") ||
+                        fn.EndsWith(".tar") || fn.EndsWith(".gz") || fn.EndsWith(".mp4"))
+                    {
+                        throw new HtmlInsteadOfFileException();
+                    }
+                }
+
                 // Range Güvenlik Kontrolü: Ofset > 0 iken sunucu 200 OK (tüm dosya) dönerse veri bozulmasını engelle
                 if (startOffset > 0 && response.StatusCode == HttpStatusCode.OK)
                 {
@@ -89,19 +103,6 @@ public sealed class HttpChunkDownloader : IChunkDownloader
 
                     chunk.Reset();
                     startOffset = 0;
-                }
-
-                // Web sayfası (HTML) koruması: Arşiv/Binary dosyası beklenirken HTML gelmesi durumu
-                var mediaType = response.Content.Headers.ContentType?.MediaType;
-                if (mediaType != null && mediaType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase))
-                {
-                    var fn = url.GetFileNameFromUrl().ToLowerInvariant();
-                    if (fn.EndsWith(".rar") || fn.EndsWith(".zip") || fn.EndsWith(".7z") ||
-                        fn.EndsWith(".iso") || fn.EndsWith(".exe") || fn.EndsWith(".bin") ||
-                        fn.EndsWith(".tar") || fn.EndsWith(".gz") || fn.EndsWith(".mp4"))
-                    {
-                        throw new HtmlInsteadOfFileException();
-                    }
                 }
 
                 await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);

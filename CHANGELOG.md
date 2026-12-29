@@ -7,6 +7,32 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 ## [Yayınlanmadı] (Unreleased)
 
 ### ✨ Eklenenler (Added)
+- **Yenilenen Arayüz:**
+  - Ana pencere *İniyor*, *Bekliyor* ve *Tamamlandı* bölümlerine ayrıldı. Bekleyen her satırda nedeni ve onu çözen düğme yan yana durur.
+  - Her indirmenin parça şeridi dosyadaki gerçek yerleriyle canlı dolar. Ayrıntı panelinde bağlantı başına hız, son bir dakikanın hız grafiği ve parça devralmaları görünür.
+  - Açık tema eklendi. Hız sınırı, zamanlayıcı ve bitince yapılacak iş ayarlardan alt çubuğa taşındı.
+  - Listeden kaldırılan indirme bildirimdeki *Geri al* düğmesiyle geri gelir.
+  - Saira yazı tipi uygulamaya gömüldü (SIL Open Font License 1.1, `src/Akinci.UI/Assets/Fonts/OFL.txt`).
+- **Akıllı İndirme Zamanlayıcısı (Download Scheduler - Faz 1):**
+  - Belirlenen saat aralığında (örn. Gece 02:00 - 07:00) indirmelerin otomatik başlatılması ve bitiş saatinde otomatik duraklatılması sağlandı.
+  - `TimeSchedule` domain modeli ile gece yarısını aşan saat dilimleri (overnight schedules) tam desteklendi.
+- **Uyku Engelleme (Prevent Sleep While Downloading - Faz 1):**
+  - İndirmeler aktif olarak sürerken işletim sisteminin (Windows `SetThreadExecutionState`) uyku veya askıya alma moduna geçmesi otomatik olarak engellendi. İndirmeler durduğunda veya bittiğinde sistem uyku politikası serbest bırakılır.
+- **Kapanma Eylemleri & İptal Çubuğu (Post-Download Actions - Faz 1):**
+  - Kuyruktaki tüm indirmeler tamamlandığında otomatik eylem seçeneği: *Hiçbir şey yapma*, *Bilgisayarı Kapat (60sn geri sayımlı)*, *Uyku Moduna Al*, veya *Akıncı'dan Çık*.
+  - Geri sayım sırasında ana pencerede uyarı ve tek tıkla *"Kapatmayı iptal et"* düğmesi (`shutdown /a`) entegre edildi.
+- **Süresi Dolan Bağlantıyı Yenileme (Refresh / Update Expired URL - Faz 2):**
+  - Dosya barındırma (Rapidgator, Turbobit, Google Drive vb.) servislerinde süresi dolan veya 403 Forbidden hatası veren indirmeler için sağ tık menüsüne *"Bağlantıyı yenile…"* seçeneği eklendi.
+  - Özel `RefreshUrlDialog` üzerinden yeni URL girildiğinde mevcut parçalar ve bayt ofsetleri korunarak indirme sıfırlanmadan kaldığı yerden devam ettirilir.
+- **Ağ Kesintisinde Otomatik Yeniden Bağlanma (Auto-Resume on Reconnect - Faz 2):**
+  - İşletim sistemi ağ olaylarını (`NetworkAvailabilityChanged`, `NetworkAddressChanged`) dinleyen `NetworkConnectivityService` eklendi.
+  - Wi-Fi veya internet bağlantısı koptuğunda hata veren indirmeler, bağlantı geri geldiğinde otomatik olarak kuyruğa alınarak devam ettirilir.
+- **Toplu İndirme Deseni Genişletici (Batch Pattern URL Expander - Faz 4):**
+  - Sayı ve harf desenlerini (`[01-50]`, `[1-100]`, `[a-z]`) otomatik genişleten `BatchUrlExpander` eklendi.
+  - Kullanıcılar tek bir şablon URL girerek (`http://site.com/track_[01-20].mp3`) onlarca veya yüzlerce dosyayı aynı anda kuyruğa alabilir.
+- **Tarayıcı Eklentisi Açılır Penceresi (Extension Popup & Link Grabber - Faz 3 & 5):**
+  - Chrome ve Edge araç çubuğu simgesine tıklandığında açılan koyu temalı zarif kontrol penceresi (`popup.html`).
+  - Akıncı masaüstü bağlantı durumu (Yeşil/Kırmızı rozet), otomatik yakalama açma/kapama anahtarı ve aktif sekmedeki tüm dosya bağlantılarını tek tıkla Akıncı'ya aktaran *Link Grabber* aracı eklendi.
 - **İngilizce Arayüz:** Masaüstü uygulaması artık Türkçe ve İngilizce kullanılabilir. **Ayarlar → Dil / Language** ile "Sistem dili", "Türkçe" veya "English" seçilir; değişiklik Akıncı yeniden başlatıldığında uygulanır.
   - Yeni kurulumlar Windows'un görüntüleme dilini izler: Windows Türkçe ise Türkçe, değilse İngilizce açılır.
   - Önceki sürümlerden güncelleyenlerde arayüz, Windows dili farklı olsa bile Türkçe kalır.
@@ -18,16 +44,9 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 - Güvenlik sonucunun nedeni veritabanına dil bağımsız bir kod olarak kaydedilir (`vt_reason`). Eski kayıtlar açılışta mevcut mesajlarından tanınır.
 
 ### 🐛 Düzeltilenler (Fixed)
-- Yeni indirme penceresinden eklenen bir bağlantı eklenemediğinde (ör. hedef sürücüde yetersiz disk alanı) artık bir hata bildirimi gösterilir ve listedeki diğer bağlantılar eklenmeye devam eder. Önceden hata yakalanmıyordu.
-
-### 🛡️ Güvenlik (Security)
-- **İndirme Klasörünün Dışına Yazma Engellendi:** Sunucunun gönderdiği dosya adındaki `../`, tam yol, ayrılmış Windows adları ve uzantıyı gizleyen karakterler temizlenir.
-- **Yerel Bağlantı Noktası Yalnızca Akıncı Eklentisini Kabul Eder:** Önceden kurulu herhangi bir eklenti indirme ekleyebiliyordu.
-
-### 🐛 Düzeltilenler (Fixed)
 - **Duraklatınca Bekleme:** Windows'ta büyük dosyalar artık seyrek (sparse) oluşturulur; parçalar arasındaki boşluk sıfırla doldurulmadığı için indirme hemen hızlanır ve hemen duraklar. Duraklatma sürerken satırda "Duraklatılıyor…" yazar.
-- **"Yeniden Başlat" Dosyayı Siliyordu:** Tamamlanmış bir indirme yeniden başlatıldığında dosya siliniyor ama yeniden inmiyordu. Artık gerçekten yeniden iner; bağlantı çalışmıyorsa mevcut dosya korunur.
-- **"Dosyayı ve Listeyi Sil" Başka Dosyaları da Siliyordu:** Adı indirilen dosyanın adıyla başlayan dosyalara (ör. `arsiv.zip.notlar.txt`) artık dokunulmaz.
+- **"Baştan indir" Dosyayı Siliyordu:** Tamamlanmış bir indirme yeniden başlatıldığında dosya siliniyor ama yeniden inmiyordu. Artık gerçekten yeniden iner; bağlantı çalışmıyorsa mevcut dosya korunur.
+- **"Dosyayı da sil" Başka Dosyaları da Siliyordu:** Adı indirilen dosyanın adıyla başlayan dosyalara (ör. `arsiv.zip.notlar.txt`) artık dokunulmaz.
 - **Hatalı Bağlantı Uygulamayı Kapatıyordu:** 404 veren veya ulaşılamayan bir bağlantı eklendiğinde bildirim gösterilir.
 - **Tarayıcı Eklentisi (1.1.1):** Tarayıcının indirmesi ancak Akıncı kabul ettikten sonra iptal edilir. Akıncı kapalıysa dosyayı tarayıcı indirir.
 - **Sunucuda Değişen Dosya:** Devam ettirilen indirmenin dosyası sunucuda değişmişse eski ve yeni içerik karışmaz, indirme baştan başlar.
@@ -37,6 +56,20 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 - **Tamamlandı Bildirimi:** Yeni eklenen indirmeler bitince de gösterilir. CLI da artık sonucu, SHA-256 değerini ve tarama sonucunu yazdırır.
 - **Türkçe Dosya Adları:** Bağlantıdaki `%C3%BC` gibi kodlar çözülür.
 - Boyutu bilinmeyen, aynı adlı iki indirme artık aynı dosyaya yazmaz.
+- Yeni indirme penceresinden eklenen bir bağlantı eklenemediğinde (ör. hedef sürücüde yetersiz disk alanı) artık bir hata bildirimi gösterilir ve listedeki diğer bağlantılar eklenmeye devam eder. Önceden hata yakalanmıyordu.
+- Biten indirmenin SHA-256 özeti, tarama sonucu ve bildirimi uygulama yeniden açılmadan görünür.
+- *Tümünü duraklat* sıradaki dosyaları başlatmaz. Sıra, ilk eklenen dosyadan ilerler.
+- İndirmelerin başlangıç ve bitiş saatleri yeniden açılışta korunur.
+- *Devam et*, duraklatma daha bitmeden basılsa da çalışır. Silinen indirme listeden hemen kalkar, arkada inmeye devam etmez.
+- İnen dosya diskten silinirse indirme durur, satırda *Dosya diskten silinmiş* yazar ve *Baştan indir* düğmesi çıkar.
+- Saniyede 128 KB'ın altındaki hız sınırı indirmeyi dondurmaz. Sınır kaldırılınca bekleyen bağlantılar hemen hızlanır.
+- Boş disk alanı hesabı, yarım indirmelerin daha yazılmamış kısmını da sayar.
+- Uygulama kapanırken inen dosyalar sonraki açılışta *Duraklatıldı* olarak görünür. Sıradaki dosyalar sırada kalır, kapanırken başlamaz.
+- *Bağlantıyı yenile*, yeni bağlantıyı kaydetmeden önce sunucuya sorar. Başka bir dosyaya ya da web sayfasına giden bağlantı kabul edilmez, inen parçalar bozulmaz.
+
+### 🛡️ Güvenlik (Security)
+- **İndirme Klasörünün Dışına Yazma Engellendi:** Sunucunun gönderdiği dosya adındaki `../`, tam yol, ayrılmış Windows adları ve uzantıyı gizleyen karakterler temizlenir.
+- **Yerel Bağlantı Noktası Yalnızca Akıncı Eklentisini Kabul Eder:** Önceden kurulu herhangi bir eklenti indirme ekleyebiliyordu.
 
 ### 📌 Bilinen Sınırlamalar
 - Daha seyrek indirme hataları (ör. bağlantının yarıda kopması, dosya sistemi hataları) İngilizce arayüzde hâlâ Türkçe, sistemden gelenler ise sistemin dilinde görünür. Hata nedeni veritabanına (`failure_reason`) Türkçe kaydedilmeye devam eder; bu alan arayüzde gösterilmez.

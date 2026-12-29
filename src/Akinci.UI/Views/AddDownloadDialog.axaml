@@ -1,144 +1,80 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Akinci.UI.ViewModels"
         xmlns:l="using:Akinci.UI.Localization"
+        xmlns:vm="using:Akinci.UI.ViewModels"
+        xmlns:c="using:Akinci.UI.Controls"
         x:Class="Akinci.UI.Views.AddDownloadDialog"
         x:DataType="vm:AddDownloadDialogViewModel"
-        Title="{x:Static l:Strings.AddDialogTitle}"
+        Title="{x:Static l:Strings.AddDownload}"
         Icon="/Assets/akinci.ico"
-        Width="580"
+        Width="540" MaxHeight="720"
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
-        CanResize="False"
-        Background="#0F0F12">
+        CanResize="False">
 
-    <Window.Styles>
-        <Style Selector="TextBlock.label">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#94A3B8" />
-            <Setter Property="Margin" Value="0,6,0,3" />
-        </Style>
-        <Style Selector="TextBox">
-            <Setter Property="Background" Value="#18181C" />
-            <Setter Property="Foreground" Value="#F8FAFC" />
-            <Setter Property="BorderBrush" Value="#272730" />
-            <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="FontSize" Value="12" />
-        </Style>
-        <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-            <Setter Property="BorderBrush" Value="#38BDF8" />
-        </Style>
-        <Style Selector="Button.quiet-btn">
-            <Setter Property="Background" Value="#272730" />
-            <Setter Property="Foreground" Value="#F8FAFC" />
-            <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="Padding" Value="14,7" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.1" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.quiet-btn:pointerover">
-            <Setter Property="Background" Value="#353542" />
-        </Style>
-        <Style Selector="Button.primary-action-btn">
-            <Setter Property="Background" Value="#38BDF8" />
-            <Setter Property="Foreground" Value="#0F172A" />
-            <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="Padding" Value="16,7" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.1" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Button.primary-action-btn:pointerover">
-            <Setter Property="Background" Value="#7DD3FC" />
-        </Style>
-    </Window.Styles>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="24,14,24,22">
+            <Button Classes="btn quiet" Content="{x:Static l:Strings.Cancel}" Click="OnCancelClick" IsCancel="True" />
+            <Button Classes="btn gold" Content="{Binding SubmitButtonText}" Click="OnSubmitClick" IsEnabled="{Binding HasUrls}" />
+        </StackPanel>
 
-    <Border Padding="22,18">
-        <Grid RowDefinitions="Auto,*,Auto">
-            <!-- Header (Strict Contrast: Clean Logo & Typography) -->
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="0,0,0,14">
-                <Border Grid.Column="0" CornerRadius="6" Width="38" Height="38" ClipToBounds="True" Background="#18181C" Margin="0,0,12,0" VerticalAlignment="Center">
-                    <Image Source="/Assets/akinci-logo.png" Width="38" Height="38" />
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="{x:Static l:Strings.AddDialogHeader}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" />
-                    <TextBlock Text="{x:Static l:Strings.AddDialogSubheader}" FontSize="11" Foreground="#64748B" />
+        <ScrollViewer>
+            <StackPanel Margin="24,20,24,4" Spacing="18">
+
+                <StackPanel Classes="field">
+                    <TextBlock Classes="strong" Text="{x:Static l:Strings.LinksLabel}" />
+                    <TextBox x:Name="TxtUrls" Text="{Binding Url}" PlaceholderText="https://" AcceptsReturn="True" TextWrapping="Wrap" Height="78"
+                             VerticalContentAlignment="Top" AutomationProperties.Name="{x:Static l:Strings.LinksLabel}" />
+                    <TextBlock Classes="help" Text="{x:Static l:Strings.LinksHelp}" />
+                    <TextBlock Classes="error small" TextWrapping="Wrap" Text="{Binding UnreadableLine, StringFormat={x:Static l:Strings.UnreadableLineFormat}}" IsVisible="{Binding HasUnreadableLine}" />
+                    <Border Background="{DynamicResource RailBrush}" CornerRadius="6" Padding="12,10" IsVisible="{Binding HasManyUrls}">
+                        <TextBlock Text="{Binding DetectedFiles}" TextTrimming="CharacterEllipsis" LineSpacing="4" />
+                    </Border>
                 </StackPanel>
-            </Grid>
 
-            <!-- Form Content (No Scrollbar, Clean Fit) -->
-            <StackPanel Grid.Row="1" Spacing="5">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.UrlsLabel}" Classes="label" />
-                    <TextBlock Grid.Column="1" Text="{Binding DetectedUrlText}"
-                               IsVisible="{Binding DetectedUrlCount}"
-                               Foreground="#38BDF8" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </Grid>
-                <TextBox Text="{Binding Url}"
-                         PlaceholderText="{x:Static l:Strings.UrlPlaceholder}"
-                         AcceptsReturn="True" TextWrapping="Wrap" Height="64" VerticalContentAlignment="Top" />
+                <StackPanel Classes="field" IsVisible="{Binding HasSingleUrl}">
+                    <TextBlock Classes="strong" Text="{x:Static l:Strings.FileNameLabel}" />
+                    <TextBox Text="{Binding CustomFileName}" PlaceholderText="{x:Static l:Strings.FileNamePlaceholder}" AutomationProperties.Name="{x:Static l:Strings.FileNameLabel}" />
+                </StackPanel>
 
-                <TextBlock Text="{x:Static l:Strings.SaveDirectoryLabel}" Classes="label" />
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBox Grid.Column="0" Text="{Binding DestinationDirectory}" Margin="0,0,8,0" />
-                    <Button Grid.Column="1" Content="{x:Static l:Strings.Browse}" Click="OnBrowseFolderClick" Classes="quiet-btn" Padding="12,7" />
-                </Grid>
+                <StackPanel Classes="field">
+                    <TextBlock Classes="strong" Text="{x:Static l:Strings.FolderLabel}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Text="{Binding DestinationDirectory}" AutomationProperties.Name="{x:Static l:Strings.FolderLabel}" />
+                        <Button Grid.Column="1" Classes="btn" Height="36" Content="{x:Static l:Strings.Browse}" Click="OnBrowseFolderClick" />
+                    </Grid>
+                </StackPanel>
 
-                <TextBlock Text="{x:Static l:Strings.CustomFileNameLabel}" Classes="label" />
-                <TextBox Text="{Binding CustomFileName}" PlaceholderText="{x:Static l:Strings.CustomFileNamePlaceholder}" />
+                <StackPanel Classes="field">
+                    <TextBlock Classes="strong" Text="{x:Static l:Strings.ConnectionsLabel}" />
+                    <Grid ColumnDefinitions="*,28" ColumnSpacing="14">
+                        <Slider Minimum="1" Maximum="32" Value="{Binding Connections}" IsSnapToTickEnabled="True" TickFrequency="1" AutomationProperties.Name="{x:Static l:Strings.ConnectionsLabel}" />
+                        <TextBlock Grid.Column="1" Classes="strong" FontSize="16" Text="{Binding Connections}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <c:ChunkStrip Segments="{Binding ConnectionPreview}" />
+                    <TextBlock Classes="help" Text="{x:Static l:Strings.ConnectionsHelp}" />
+                </StackPanel>
 
-                <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.ConnectionsLabel}" Classes="label" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{Binding Connections}" FontWeight="Bold" Foreground="#38BDF8" FontSize="13" VerticalAlignment="Center" />
-                </Grid>
-                <Slider Minimum="1" Maximum="32" Value="{Binding Connections}" IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,2,0,4" />
-
-                <!-- Kimlik Doğrulama Kartı (Quiet #18181C) -->
-                <Border Background="#18181C" BorderBrush="#22222A" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,6,0,0">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="{x:Static l:Strings.AuthHeader}" FontWeight="SemiBold" FontSize="12" Foreground="#94A3B8" />
-                        <ComboBox ItemsSource="{Binding AvailableAuthTypes}" SelectedItem="{Binding SelectedAuthType}"
-                                  HorizontalAlignment="Stretch" Background="#18181C" Foreground="#F8FAFC" BorderBrush="#272730" CornerRadius="5" />
-
-                        <StackPanel IsVisible="{Binding IsAuthRequired}" Spacing="6" Margin="0,6,0,0">
-                            <CheckBox Content="{x:Static l:Strings.UseWindowsCredentials}"
-                                      IsChecked="{Binding UseDefaultCredentials}" Foreground="#94A3B8" FontSize="11" />
-
-                            <StackPanel IsVisible="{Binding !UseDefaultCredentials}" Spacing="6">
-                                <TextBlock Text="{x:Static l:Strings.UserNameLabel}" Classes="label" />
-                                <TextBox Text="{Binding UserName}" PlaceholderText="{x:Static l:Strings.UserNamePlaceholder}" />
-
-                                <TextBlock Text="{x:Static l:Strings.PasswordLabel}" Classes="label" />
-                                <TextBox Text="{Binding Password}" PasswordChar="●" PlaceholderText="{x:Static l:Strings.PasswordLabel}" />
-
-                                <StackPanel IsVisible="{Binding ShowDomainField}">
-                                    <TextBlock Text="{x:Static l:Strings.DomainLabel}" Classes="label" />
-                                    <TextBox Text="{Binding Domain}" PlaceholderText="{x:Static l:Strings.DomainPlaceholder}" />
-                                </StackPanel>
-                            </StackPanel>
+                <StackPanel Classes="field">
+                    <TextBlock Classes="strong" Text="{x:Static l:Strings.AuthHeader}" />
+                    <ComboBox ItemsSource="{Binding AvailableAuthTypes}" SelectedItem="{Binding SelectedAuthType}" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static l:Strings.AuthTypeName}" />
+                    <CheckBox Content="{x:Static l:Strings.UseWindowsCredentials}" IsChecked="{Binding UseDefaultCredentials}" IsVisible="{Binding IsWindowsAuth}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding ShowAccountFields}">
+                        <StackPanel Classes="field">
+                            <TextBlock Classes="strong" Text="{x:Static l:Strings.UserNameLabel}" />
+                            <TextBox Text="{Binding UserName}" AutomationProperties.Name="{x:Static l:Strings.UserNameLabel}" />
                         </StackPanel>
+                        <StackPanel Grid.Column="1" Classes="field">
+                            <TextBlock Classes="strong" Text="{x:Static l:Strings.PasswordLabel}" />
+                            <TextBox Text="{Binding Password}" PasswordChar="●" AutomationProperties.Name="{x:Static l:Strings.PasswordLabel}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Classes="field" IsVisible="{Binding ShowDomainField}">
+                        <TextBlock Classes="strong" Text="{x:Static l:Strings.DomainLabel}" />
+                        <TextBox Text="{Binding Domain}" AutomationProperties.Name="{x:Static l:Strings.DomainLabel}" />
                     </StackPanel>
-                </Border>
+                </StackPanel>
             </StackPanel>
-
-            <!-- Actions Footer (Quiet Gray Cancel, Sole Cyan Submit) -->
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
-                <Button Content="{x:Static l:Strings.Cancel}" Click="OnCancelClick" Classes="quiet-btn" />
-                <Button Content="{Binding SubmitButtonText}" Click="OnSubmitClick" Classes="primary-action-btn" />
-            </StackPanel>
-        </Grid>
-    </Border>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

@@ -12,6 +12,7 @@ public partial class AddDownloadDialog : Window
     {
         InitializeComponent();
         DialogPlacement.KeepOnScreen(this);
+        Opened += (_, _) => TxtUrls.Focus();
     }
 
     private async void OnBrowseFolderClick(object? sender, RoutedEventArgs e)

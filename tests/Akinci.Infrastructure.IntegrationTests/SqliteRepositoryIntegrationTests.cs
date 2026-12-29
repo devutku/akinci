@@ -71,6 +71,26 @@ public class SqliteRepositoryIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetByIdAsync_RestoresTimestamps_AndUpdateKeepsThem()
+    {
+        var task = DownloadTask.Create(DownloadUrl.Create("https://example.com/f.bin"), @"C:\Downloads\f.bin", 1000, true);
+        task.InitializeChunks(1);
+        task.Start();
+        task.Chunks[0].AdvanceOffset(1000);
+        task.Complete();
+        await _repository.AddAsync(task);
+
+        var loaded = await _repository.GetByIdAsync(task.Id);
+        await _repository.UpdateAsync(loaded!); // eskiden bitiş saati burada siliniyordu
+        loaded = await _repository.GetByIdAsync(task.Id);
+
+        Assert.Equal(task.CreatedAt, loaded!.CreatedAt);
+        Assert.Equal(task.StartedAt, loaded.StartedAt);
+        Assert.Equal(task.CompletedAt, loaded.CompletedAt);
+        Assert.NotNull(loaded.CompletedAt);
+    }
+
+    [Fact]
     public async Task UpdateChunkOffsetAsync_UpdatesSingleChunkOffsetFastAndAccurately()
     {
         var task = DownloadTask.Create(

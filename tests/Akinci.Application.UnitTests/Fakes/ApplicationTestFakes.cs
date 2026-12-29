@@ -105,6 +105,10 @@ public class FakeFileStorageService : IFileStorageService
     public void DeleteFile(string filePath) => Files.Remove(filePath);
 
     public void CloseHandle(string filePath) { }
+
+    /// <summary>Seyrek dosyayı taklit eder: dosyanın diskte kapladığı yer. Boşsa boyutu kadar.</summary>
+    public long? AllocatedSize { get; set; }
+    public long GetAllocatedSize(string filePath) => AllocatedSize ?? GetFileSize(filePath);
     public long? AvailableFreeSpace { get; set; } = null;
     public long? GetAvailableFreeSpace(string directoryPath) => AvailableFreeSpace;
 }

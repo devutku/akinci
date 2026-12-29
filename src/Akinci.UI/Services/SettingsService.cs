@@ -1,10 +1,15 @@
 using System.Text.Json;
+using Akinci.Domain.Enums;
 using Akinci.Infrastructure.Settings;
 
 namespace Akinci.UI.Services;
 
 public sealed class AppSettings
 {
+    public const string DarkTheme = "Dark", LightTheme = "Light";
+
+    public string Theme { get; set; } = DarkTheme;
+
     public string DefaultDownloadDirectory { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
@@ -24,6 +29,20 @@ public sealed class AppSettings
     /// Arayüz dili: "tr", "en" veya <c>null</c> (Windows dilini izle).
     /// </summary>
     public string? Language { get; set; }
+
+    public bool PreventSleepWhileDownloading { get; set; } = true;
+
+    public bool AutoResumeOnReconnect { get; set; } = true;
+
+    public bool SchedulerEnabled { get; set; } = false;
+
+    public string SchedulerStartTime { get; set; } = "02:00";
+
+    public string SchedulerStopTime { get; set; } = "07:00";
+
+    public bool SchedulerStopDownloadsOnTime { get; set; } = true;
+
+    public PostDownloadAction OnCompletionAction { get; set; } = PostDownloadAction.None;
 }
 
 public sealed class SettingsService
@@ -33,14 +52,12 @@ public sealed class SettingsService
 
     public AppSettings Current => _currentSettings;
 
-    public SettingsService()
-        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".akinci"))
+    /// <param name="dataDirectory">
+    /// Ayar dosyasının klasörü. Verilmezse kullanıcı klasöründeki .akinci; testler gerçek ayarlara dokunmasın diye verilir.
+    /// </param>
+    public SettingsService(string? dataDirectory = null)
     {
-    }
-
-    /// <summary>Ayarları belirtilen klasörde tutar (testler gerçek kullanıcı ayarlarına dokunmasın diye).</summary>
-    internal SettingsService(string appDir)
-    {
+        var appDir = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".akinci");
         if (!Directory.Exists(appDir))
         {
             Directory.CreateDirectory(appDir);

@@ -9,7 +9,10 @@
     "nativeMessaging",
     "downloads",
     "cookies",
-    "webRequest"
+    "webRequest",
+    "storage",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>",
@@ -29,6 +32,7 @@
   },
   "action": {
     "default_title": "Akıncı Downloader",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icon-16.png",
       "48": "icon-48.png",

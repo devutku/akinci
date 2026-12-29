@@ -77,6 +77,14 @@ public sealed class RandomAccessFileStorageService : IFileStorageService, IDispo
         }
     }
 
+    public void FinishFile(string filePath)
+    {
+        CloseHandle(filePath);
+        SparseFile.TryUnmark(filePath);
+    }
+
+    public long GetAllocatedSize(string filePath) => SparseFile.TryGetAllocatedSize(filePath) ?? GetFileSize(filePath);
+
     public long? GetAvailableFreeSpace(string directoryPath)
     {
         try

@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Akinci.UI.Localization"
+        x:Class="Akinci.UI.Views.RefreshUrlDialog"
+        Title="{x:Static l:Strings.RefreshLink}"
+        Icon="/Assets/akinci.ico"
+        Width="540"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+
+    <StackPanel Margin="24,20,24,22" Spacing="16">
+        <StackPanel Spacing="4">
+            <TextBlock x:Name="TxtFileName" Classes="strong" FontSize="15" TextWrapping="Wrap" />
+            <TextBlock x:Name="TxtOldUrl" Classes="muted small" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <TextBlock x:Name="TxtExplanation" TextWrapping="Wrap" />
+
+        <StackPanel Classes="field">
+            <TextBlock Classes="strong" Text="{x:Static l:Strings.NewLinkLabel}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox x:Name="TxtNewUrl" PlaceholderText="https://" AutomationProperties.Name="{x:Static l:Strings.NewLinkLabel}" />
+                <Button Grid.Column="1" Classes="btn" Height="36" Content="{x:Static l:Strings.Paste}" Click="OnPasteFromClipboardClick" />
+            </Grid>
+            <TextBlock x:Name="TxtError" Classes="error small" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="btn quiet" Content="{x:Static l:Strings.Cancel}" Click="OnCancelClick" IsCancel="True" />
+            <Button Classes="btn gold" Content="{x:Static l:Strings.RefreshAndContinue}" Click="OnSaveClick" IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -6,9 +6,11 @@ using Akinci.Application.UseCases.RecoverInterruptedDownloads;
 using Akinci.Application.UseCases.RestartDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.StartDownload;
+using Akinci.Application.UseCases.UpdateDownloadUrl;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
 using Akinci.Domain.ValueObjects;
+using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -18,73 +20,84 @@ namespace Akinci.UI.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
+    /// <summary>DownloadSchedulerService'in kapatmadan önce tanıdığı süre.</summary>
+    public const int ShutdownCountdownSeconds = 60;
+
     private readonly CreateDownloadCommandHandler _createHandler;
     private readonly StartDownloadCommandHandler _startHandler;
     private readonly PauseDownloadCommandHandler _pauseHandler;
     private readonly ResumeDownloadCommandHandler _resumeHandler;
     private readonly RestartDownloadCommandHandler _restartHandler;
+    private readonly RecoverInterruptedDownloadsCommandHandler _recoverHandler;
+    private readonly UpdateDownloadUrlCommandHandler? _updateUrlHandler;
     private readonly IDownloadRepository _repository;
     private readonly SettingsService _settingsService;
     private readonly INotificationService? _notificationService;
-    private readonly IFileStorageService? _fileStorage;
-    private readonly RecoverInterruptedDownloadsCommandHandler _recoverHandler;
+    private readonly ISystemActionService? _systemAction;
+    private readonly INetworkConnectivityService? _networkService;
+    private bool _initialized;
+    private bool _queueSuspended;
 
+    /// <summary>Bütün indirmeler, en yenisi başta.</summary>
     public ObservableCollection<DownloadItemViewModel> AllDownloads { get; } = new();
-    public ObservableCollection<DownloadItemViewModel> FilteredDownloads { get; } = new();
+
+    // Ekrandaki üç bölüm; arama ve tür süzgeci uygulanmış halleri
+    public ObservableCollection<DownloadItemViewModel> Active { get; } = new();
+    public ObservableCollection<DownloadItemViewModel> Waiting { get; } = new();
+    public ObservableCollection<DownloadItemViewModel> Done { get; } = new();
+
+    public IReadOnlyList<FileTypeViewModel> FileTypes { get; } =
+        Enum.GetValues<FileCategory>().Select(c => new FileTypeViewModel(c)).ToList();
+
+    public BottomBarViewModel BottomBar { get; }
 
     public Func<DownloadItemViewModel, Task<Views.DeleteDownloadOption>>? ConfirmDeleteHandler { get; set; }
+    public Func<DownloadItemViewModel, Task<string?>>? RequestRefreshUrlHandler { get; set; }
 
     [ObservableProperty]
-    private string _selectedFilter = "Tümü";
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    private DownloadItemViewModel? _selected;
 
-    public bool IsAllSelected => SelectedFilter == "Tümü";
-    public bool IsDownloadingSelected => SelectedFilter == "İndirilenler";
-    public bool IsPausedSelected => SelectedFilter == "Duraklatılanlar";
-    public bool IsCompletedSelected => SelectedFilter == "Tamamlananlar";
-
-    [ObservableProperty]
-    private string _selectedCategory = "Tümü";
-
-    public bool IsCategoryAllSelected => SelectedCategory == "Tümü";
-    public bool IsCategoryVideoSelected => SelectedCategory == "Video";
-    public bool IsCategoryAudioSelected => SelectedCategory == "Ses";
-    public bool IsCategoryDocumentSelected => SelectedCategory == "Belgeler";
-    public bool IsCategoryProgramSelected => SelectedCategory == "Programlar";
-    public bool IsCategoryArchiveSelected => SelectedCategory == "Arşivler";
-    public bool IsCategoryOtherSelected => SelectedCategory == "Diğer";
-
-    [ObservableProperty]
-    private int _categoryVideoCount;
-
-    [ObservableProperty]
-    private int _categoryAudioCount;
-
-    [ObservableProperty]
-    private int _categoryDocumentCount;
-
-    [ObservableProperty]
-    private int _categoryProgramCount;
-
-    [ObservableProperty]
-    private int _categoryArchiveCount;
-
-    [ObservableProperty]
-    private int _categoryOtherCount;
+    public bool HasSelection => Selected != null;
 
     [ObservableProperty]
     private string _searchQuery = "";
 
     [ObservableProperty]
-    private string _totalSpeedText = "0 B/s";
+    private bool _hasPendingShutdown;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShutdownText))]
+    private int _shutdownSeconds;
+
+    public string ShutdownText => Strings.ShutdownCountdown(ShutdownSeconds);
+
+    [ObservableProperty]
+    private string _totalSpeedText = "";
+
+    /// <summary>"Hepsi 20 dk 51 sn sonra biter"; hesaplanamıyorsa boş.</summary>
+    [ObservableProperty]
+    private string _allDoneText = "";
 
     [ObservableProperty]
     private int _activeCount;
 
     [ObservableProperty]
-    private int _completedCount;
-
-    [ObservableProperty]
     private int _totalCount;
+
+    public bool HasActive => Active.Count > 0;
+    public bool HasWaiting => Waiting.Count > 0;
+    public bool HasDone => Done.Count > 0;
+    public bool CanStartAll => Waiting.Any(d => d.IsPaused);
+    public bool IsEmpty => _initialized && AllDownloads.Count == 0;
+    public bool HasDownloads => AllDownloads.Count > 0;
+    public bool HasNoMatch => HasDownloads && !HasActive && !HasWaiting && !HasDone;
+    public string NoMatchText => string.IsNullOrWhiteSpace(SearchQuery)
+        ? Strings.NoneOfThisType
+        : Strings.NoMatch(SearchQuery.Trim());
+
+    /// <summary>Ekrandaki sırayla görünen satırlar; ok tuşları bunu izler.</summary>
+    public IEnumerable<DownloadItemViewModel> VisibleItems => Active.Concat(Waiting).Concat(Done);
 
     public MainWindowViewModel(
         CreateDownloadCommandHandler createHandler,
@@ -96,28 +109,103 @@ public partial class MainWindowViewModel : ObservableObject
         SettingsService settingsService,
         RecoverInterruptedDownloadsCommandHandler recoverHandler,
         INotificationService? notificationService = null,
-        IFileStorageService? fileStorage = null)
+        ISystemActionService? systemAction = null,
+        UpdateDownloadUrlCommandHandler? updateUrlHandler = null,
+        INetworkConnectivityService? networkService = null,
+        IBandwidthThrottler? throttler = null)
     {
-        _recoverHandler = recoverHandler;
         _createHandler = createHandler;
         _startHandler = startHandler;
         _pauseHandler = pauseHandler;
         _resumeHandler = resumeHandler;
         _restartHandler = restartHandler;
+        _recoverHandler = recoverHandler;
         _repository = repository;
         _settingsService = settingsService;
         _notificationService = notificationService;
-        _fileStorage = fileStorage;
+        _systemAction = systemAction;
+        _updateUrlHandler = updateUrlHandler;
+        _networkService = networkService;
+        BottomBar = new BottomBarViewModel(settingsService, throttler);
 
-        // Periyodik global hız ve sayaç güncelleme zamanlayıcısı (1 sn)
+        if (_systemAction != null)
+        {
+            _systemAction.ShutdownStateChanged += (pending) =>
+            {
+                Dispatcher.UIThread.Post(() => HasPendingShutdown = pending);
+            };
+        }
+
+        if (_networkService != null)
+        {
+            _networkService.ConnectivityChanged += OnNetworkConnectivityChanged;
+        }
+
+        // Hız örnekleri, toplamlar ve kapatma geri sayımı (1 sn)
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        timer.Tick += (s, e) => UpdateAggregateStatistics();
+        timer.Tick += (s, e) => OnSecondPassed();
         timer.Start();
+    }
+
+    private void OnSecondPassed()
+    {
+        foreach (var item in AllDownloads) item.Tick();
+        UpdateAggregateStatistics();
+        if (HasPendingShutdown && ShutdownSeconds > 0) ShutdownSeconds--;
+    }
+
+    partial void OnHasPendingShutdownChanged(bool value)
+    {
+        if (value) ShutdownSeconds = ShutdownCountdownSeconds;
+    }
+
+    private void OnNetworkConnectivityChanged(bool isAvailable)
+    {
+        if (!isAvailable || !_settingsService.Current.AutoResumeOnReconnect)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            var reconnectable = AllDownloads
+                .Where(d => d.Status == DownloadStatus.Failed || d.Status == DownloadStatus.Pending)
+                .ToList();
+
+            if (reconnectable.Count > 0)
+            {
+                _notificationService?.ShowNotification(
+                    Strings.InternetBack,
+                    "",
+                    NotificationType.Information);
+
+                foreach (var item in reconnectable)
+                {
+                    if (item.Status == DownloadStatus.Failed)
+                    {
+                        item.MarkAsPending();
+                    }
+                }
+
+                ProcessQueue();
+            }
+        });
+    }
+
+    [RelayCommand]
+    public void CancelShutdown()
+    {
+        _systemAction?.CancelPendingShutdown();
+        HasPendingShutdown = false;
+        _notificationService?.ShowNotification(Strings.ShutdownCanceled, "", NotificationType.Information);
     }
 
     public async Task InitializeAsync()
     {
-        // Önceki oturumda "İndiriliyor" durumunda kalmış görevleri duraklatılmış olarak düzelt
+        // Pencere tepsiden geri açıldığında çalışan indirmelerin satırları yeniden kurulmasın
+        if (_initialized) return;
+
+        // Akıncı indirme sürerken kapandıysa kayıtta hâlâ "iniyor" yazar; bunlar duraklatılmış görünsün
         await _recoverHandler.HandleAsync();
 
         var tasks = await _repository.GetAllAsync();
@@ -126,21 +214,32 @@ public partial class MainWindowViewModel : ObservableObject
             AllDownloads.Clear();
             foreach (var task in tasks)
             {
-                var itemVm = CreateItemViewModel(task);
-                AllDownloads.Add(itemVm);
+                AllDownloads.Add(CreateItemViewModel(task));
             }
-            ApplyFilter();
-            UpdateAggregateStatistics();
+
+            _initialized = true;
+            Refresh();
             ProcessQueue();
         });
     }
 
     private DownloadItemViewModel CreateItemViewModel(DownloadTask task)
     {
-        var itemVm = new DownloadItemViewModel(task, _startHandler, _pauseHandler, _resumeHandler, _repository, _restartHandler, _notificationService, _fileStorage);
+        var itemVm = new DownloadItemViewModel(
+            task,
+            _startHandler,
+            _pauseHandler,
+            _resumeHandler,
+            _repository,
+            _restartHandler,
+            _notificationService,
+            _updateUrlHandler);
+
         itemVm.Deleted += OnItemDeleted;
         itemVm.StateChanged += OnItemStateChanged;
         itemVm.ConfirmDeleteHandler = ConfirmDeleteHandler;
+        itemVm.RequestRefreshUrlHandler = RequestRefreshUrlHandler;
+        itemVm.DefaultConnections = () => _settingsService.Current.DefaultConnections;
         return itemVm;
     }
 
@@ -148,22 +247,39 @@ public partial class MainWindowViewModel : ObservableObject
     {
         Dispatcher.UIThread.Post(() =>
         {
-            UpdateAggregateStatistics();
+            Refresh();
             ProcessQueue();
         });
     }
 
-    private void OnItemDeleted(DownloadItemViewModel item)
+    private void OnItemDeleted(DownloadItemViewModel item, Views.DeleteDownloadOption option)
     {
-        item.Deleted -= OnItemDeleted;
-        item.StateChanged -= OnItemStateChanged;
+        int index = AllDownloads.IndexOf(item);
         AllDownloads.Remove(item);
-        FilteredDownloads.Remove(item);
-        UpdateAggregateStatistics();
+        if (Selected == item) Selected = null;
+        Refresh();
+        ProcessQueue();
+
+        if (option == Views.DeleteDownloadOption.DeleteFileAndList)
+        {
+            _notificationService?.ShowNotification(Strings.FileDeleted, item.FileName, NotificationType.Information);
+        }
+        else
+        {
+            _notificationService?.ShowNotification(Strings.RemovedFromList, item.FileName, NotificationType.Information,
+                Strings.Undo, async () => await UndoRemoveAsync(item, index));
+        }
+    }
+
+    private async Task UndoRemoveAsync(DownloadItemViewModel item, int index)
+    {
+        await item.RestoreAsync();
+        AllDownloads.Insert(Math.Clamp(index, 0, AllDownloads.Count), item);
+        Refresh();
         ProcessQueue();
     }
 
-    public async Task AddDownloadAsync(
+    public async Task<DownloadItemViewModel> AddDownloadAsync(
         string url,
         string destinationDir,
         int connections,
@@ -173,150 +289,156 @@ public partial class MainWindowViewModel : ObservableObject
         var command = new CreateDownloadCommand(url, destinationDir, connections, customName, credentials);
         var task = await _createHandler.HandleAsync(command);
 
-        var itemVm = CreateItemViewModel(task);
-
-        Dispatcher.UIThread.Post(() =>
+        // Tarayıcı eklentisinden gelen istekler arka plan iş parçacığındadır
+        return await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            var itemVm = CreateItemViewModel(task);
             AllDownloads.Insert(0, itemVm);
-            ApplyFilter();
-            UpdateAggregateStatistics();
+            Refresh();
             ProcessQueue();
+            return itemVm;
         });
     }
 
-    private bool _queueSuspended;
+    /// <summary>Sıradakiler, ilk eklenen önce.</summary>
+    private IEnumerable<DownloadItemViewModel> Queue => AllDownloads.Where(d => d.Status == DownloadStatus.Pending).Reverse();
 
     /// <summary>
-    /// Kuyruğun yeni indirme başlatmasını kalıcı olarak durdurur. Uygulama kapanırken kullanılır;
-    /// duraklatılan indirmelerin kapanış sırasında yeniden başlatılmasını engeller.
+    /// Akıncı kapanırken inenleri duraklatır. Sıradakiler sırada kalır ve bir sonraki açılışta başlar.
     /// </summary>
-    public void SuspendQueue() => _queueSuspended = true;
+    public Task PauseForShutdownAsync()
+    {
+        _queueSuspended = true;
+        return Task.WhenAll(AllDownloads.Where(d => d.IsActive).ToList().Select(d => d.PauseAsync()));
+    }
 
     public void ProcessQueue()
     {
-        if (_queueSuspended)
-        {
-            return;
-        }
+        if (_queueSuspended) return;
 
         int maxConcurrent = _settingsService.Current.MaxConcurrentDownloads;
-        if (maxConcurrent <= 0)
-        {
-            var pending = AllDownloads.Where(d => d.Status == DownloadStatus.Pending).ToList();
-            foreach (var item in pending)
-            {
-                _ = item.StartDownloadAsync();
-            }
-            return;
-        }
-
-        int activeCount = AllDownloads.Count(d => d.Status == DownloadStatus.Downloading);
-        int availableSlots = maxConcurrent - activeCount;
+        int availableSlots = maxConcurrent <= 0
+            ? int.MaxValue
+            : maxConcurrent - AllDownloads.Count(d => d.Status == DownloadStatus.Downloading);
 
         if (availableSlots > 0)
         {
-            var nextToRun = AllDownloads
-                .Where(d => d.Status == DownloadStatus.Pending)
-                .Take(availableSlots)
-                .ToList();
-
-            foreach (var item in nextToRun)
+            foreach (var item in Queue.Take(availableSlots).ToList())
             {
                 _ = item.StartDownloadAsync();
             }
         }
     }
 
-    partial void OnSelectedFilterChanged(string value)
+    partial void OnSearchQueryChanged(string value) => Refresh();
+
+    partial void OnSelectedChanged(DownloadItemViewModel? oldValue, DownloadItemViewModel? newValue)
     {
-        OnPropertyChanged(nameof(IsAllSelected));
-        OnPropertyChanged(nameof(IsDownloadingSelected));
-        OnPropertyChanged(nameof(IsPausedSelected));
-        OnPropertyChanged(nameof(IsCompletedSelected));
-        ApplyFilter();
+        if (oldValue != null) oldValue.IsSelected = false;
+        if (newValue != null) newValue.IsSelected = true;
     }
 
-    partial void OnSelectedCategoryChanged(string value)
+    [RelayCommand]
+    private void SelectFileType(FileTypeViewModel type)
     {
-        OnPropertyChanged(nameof(IsCategoryAllSelected));
-        OnPropertyChanged(nameof(IsCategoryVideoSelected));
-        OnPropertyChanged(nameof(IsCategoryAudioSelected));
-        OnPropertyChanged(nameof(IsCategoryDocumentSelected));
-        OnPropertyChanged(nameof(IsCategoryProgramSelected));
-        OnPropertyChanged(nameof(IsCategoryArchiveSelected));
-        OnPropertyChanged(nameof(IsCategoryOtherSelected));
-        ApplyFilter();
+        foreach (var other in FileTypes) other.IsSelected = other == type;
+        Refresh();
     }
 
-    partial void OnSearchQueryChanged(string value) => ApplyFilter();
-
-    public void ApplyFilter()
+    [RelayCommand]
+    private void ShowAll()
     {
-        FilteredDownloads.Clear();
-        var query = SearchQuery?.Trim().ToLowerInvariant() ?? "";
+        SearchQuery = "";
+        SelectFileType(FileTypes[0]);
+    }
 
-        foreach (var item in AllDownloads)
+    /// <summary>Satırları bölümlere dağıtır, tür sayılarını ve toplamları yeniler.</summary>
+    public void Refresh()
+    {
+        var query = DisplayFormat.SearchKey(SearchQuery.Trim());
+        var found = AllDownloads
+            .Where(d => query.Length == 0 || DisplayFormat.SearchKey($"{d.FileName} {d.Host}").Contains(query))
+            .ToList();
+
+        foreach (var type in FileTypes)
         {
-            bool matchesSearch = string.IsNullOrEmpty(query) ||
-                                 item.FileName.ToLowerInvariant().Contains(query) ||
-                                 item.Url.ToLowerInvariant().Contains(query);
+            bool all = type.Category == FileCategory.All;
+            type.IsPresent = all || AllDownloads.Any(d => d.Category == type.Category);
+            type.Count = all ? found.Count : found.Count(d => d.Category == type.Category);
+        }
 
-            if (!matchesSearch) continue;
+        // Seçili türün son dosyası silindiyse boş ekranda kalma
+        if (FileTypes.FirstOrDefault(t => t.IsSelected) is not { IsPresent: true } selected)
+        {
+            selected = FileTypes[0];
+            foreach (var type in FileTypes) type.IsSelected = type == selected;
+        }
 
-            bool matchesFilter = SelectedFilter switch
-            {
-                "İndirilenler" => item.Status == DownloadStatus.Downloading,
-                "Duraklatılanlar" => item.Status is DownloadStatus.Paused or DownloadStatus.Failed,
-                "Tamamlananlar" => item.Status == DownloadStatus.Completed,
-                _ => true // "Tümü"
-            };
+        var visible = found.Where(d => selected.Category == FileCategory.All || d.Category == selected.Category).ToList();
 
-            if (!matchesFilter) continue;
+        int position = 0;
+        foreach (var item in Queue.ToList()) item.QueuePosition = ++position;
+        foreach (var item in AllDownloads.Where(d => !d.IsQueued)) item.QueuePosition = 0;
 
-            bool matchesCategory = SelectedCategory switch
-            {
-                "Video" => item.Category == FileCategory.Video,
-                "Ses" => item.Category == FileCategory.Audio,
-                "Belgeler" => item.Category == FileCategory.Document,
-                "Programlar" => item.Category == FileCategory.Program,
-                "Arşivler" => item.Category == FileCategory.Archive,
-                "Diğer" => item.Category == FileCategory.Other,
-                _ => true // "Tümü"
-            };
+        Sync(Active, visible.Where(d => d.IsActive));
+        Sync(Waiting, visible.Where(d => d.IsFailed)
+            .Concat(visible.Where(d => d.IsQueued).OrderBy(d => d.QueuePosition))
+            .Concat(visible.Where(d => d.IsPaused)));
+        Sync(Done, visible.Where(d => d.IsCompleted).OrderByDescending(d => d.Task.CompletedAt ?? DateTime.MinValue));
 
-            if (matchesCategory)
-            {
-                FilteredDownloads.Add(item);
-            }
+        OnPropertyChanged(nameof(HasActive));
+        OnPropertyChanged(nameof(HasWaiting));
+        OnPropertyChanged(nameof(HasDone));
+        OnPropertyChanged(nameof(CanStartAll));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(HasDownloads));
+        OnPropertyChanged(nameof(HasNoMatch));
+        OnPropertyChanged(nameof(NoMatchText));
+        UpdateAggregateStatistics();
+    }
+
+    /// <summary>Yalnızca değişen satırlara dokunur; odak ve kaydırma yeri korunur.</summary>
+    private static void Sync(ObservableCollection<DownloadItemViewModel> target, IEnumerable<DownloadItemViewModel> source)
+    {
+        var wanted = source.ToList();
+        for (int i = target.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(target[i])) target.RemoveAt(i);
+        }
+
+        for (int i = 0; i < wanted.Count; i++)
+        {
+            int current = target.IndexOf(wanted[i]);
+            if (current < 0) target.Insert(i, wanted[i]);
+            else if (current != i) target.Move(current, i);
         }
     }
 
     private void UpdateAggregateStatistics()
     {
         TotalCount = AllDownloads.Count;
-        ActiveCount = AllDownloads.Count(d => d.Status == DownloadStatus.Downloading);
-        CompletedCount = AllDownloads.Count(d => d.Status == DownloadStatus.Completed);
 
-        CategoryVideoCount = AllDownloads.Count(d => d.Category == FileCategory.Video);
-        CategoryAudioCount = AllDownloads.Count(d => d.Category == FileCategory.Audio);
-        CategoryDocumentCount = AllDownloads.Count(d => d.Category == FileCategory.Document);
-        CategoryProgramCount = AllDownloads.Count(d => d.Category == FileCategory.Program);
-        CategoryArchiveCount = AllDownloads.Count(d => d.Category == FileCategory.Archive);
-        CategoryOtherCount = AllDownloads.Count(d => d.Category == FileCategory.Other);
+        var active = AllDownloads.Where(d => d.Status == DownloadStatus.Downloading).ToList();
+        ActiveCount = active.Count;
+        TotalSpeedText = DisplayFormat.Rate(active.Sum(d => d.CurrentSpeedBytesPerSecond));
 
-        // Hızları doğrudan sayısal değerlerden topla (Kültür bağımsız ve hatasız)
-        double totalBps = AllDownloads
-            .Where(d => d.Status == DownloadStatus.Downloading)
-            .Sum(d => d.CurrentSpeedBytesPerSecond);
-
-        TotalSpeedText = new DownloadSpeed(totalBps).FormatHumanReadable();
+        var remaining = active.Select(d => d.RemainingSeconds).ToList();
+        var text = remaining.Count > 0 && remaining.All(r => r.HasValue)
+            ? DisplayFormat.Duration(remaining.Max()!.Value)
+            : "";
+        AllDoneText = text.Length > 0 ? Strings.AllDoneIn(text) : "";
     }
 
     [RelayCommand]
     public async Task PauseAllAsync()
     {
-        var downloadingItems = AllDownloads.Where(d => d.CanPause).ToList();
-        await Task.WhenAll(downloadingItems.Select(item => item.PauseAsync()));
+        // Önce sıradakiler: yoksa boşalan yere sıradaki indirme başlar
+        foreach (var item in AllDownloads.Where(d => d.IsQueued).ToList())
+        {
+            await item.PauseAsync();
+        }
+
+        await Task.WhenAll(AllDownloads.Where(d => d.CanPause).ToList().Select(d => d.PauseAsync()));
     }
 
     [RelayCommand]

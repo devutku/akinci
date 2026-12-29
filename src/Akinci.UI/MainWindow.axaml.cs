@@ -1,3 +1,4 @@
+using Akinci.Domain.ValueObjects;
 using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Akinci.UI.ViewModels;
@@ -10,9 +11,11 @@ namespace Akinci.UI;
 
 public partial class MainWindow : Window
 {
+    /// <summary>Bundan dar pencerede ayrıntı paneli listeyi sıkıştırmak yerine üstüne açılır.</summary>
+    private const double NarrowWidth = 980;
+
     private readonly SettingsService? _settingsService;
     private readonly DesktopNotificationService? _notificationService;
-    private readonly Akinci.Application.Ports.IBandwidthThrottler? _throttler;
     private ClipboardMonitorService? _clipboardMonitor;
 
     public bool AllowClose { get; set; } = false;
@@ -25,13 +28,11 @@ public partial class MainWindow : Window
     public MainWindow(
         MainWindowViewModel viewModel,
         SettingsService settingsService,
-        DesktopNotificationService notificationService,
-        Akinci.Application.Ports.IBandwidthThrottler? throttler = null) : this()
+        DesktopNotificationService notificationService) : this()
     {
         DataContext = viewModel;
         _settingsService = settingsService;
         _notificationService = notificationService;
-        _throttler = throttler;
 
         if (_settingsService != null)
         {
@@ -50,8 +51,14 @@ public partial class MainWindow : Window
 
         viewModel.ConfirmDeleteHandler = async (item) =>
         {
-            var dialog = new DeleteDownloadDialog(item.FileName, item.DestinationFilePath);
+            var dialog = new DeleteDownloadDialog(item.FileName, item.DownloadedText);
             return await dialog.ShowDialog<DeleteDownloadOption>(this);
+        };
+
+        viewModel.RequestRefreshUrlHandler = async (item) =>
+        {
+            var dialog = new RefreshUrlDialog(item.FileName, item.Url, item.DownloadedText);
+            return await dialog.ShowDialog<string?>(this);
         };
 
         Loaded += async (s, e) =>
@@ -67,18 +74,48 @@ public partial class MainWindow : Window
             _clipboardMonitor?.Dispose();
         };
 
-        KeyDown += (s, e) =>
+        Details.CloseRequested += (_, _) => viewModel.Selected = null;
+
+        KeyDown += async (s, e) =>
         {
             if (e.KeyModifiers == Avalonia.Input.KeyModifiers.Control && e.Key == Avalonia.Input.Key.V)
             {
-                OnAddDownloadClick(this, new RoutedEventArgs());
+                await PromptAddDownloadAsync(await ReadCopiedLinksAsync());
             }
             else if (e.KeyModifiers == Avalonia.Input.KeyModifiers.Control && e.Key == Avalonia.Input.Key.F)
             {
-                var searchBox = this.FindControl<TextBox>("SearchInputBox");
-                searchBox?.Focus();
+                SearchInputBox.Focus();
+                SearchInputBox.SelectAll();
+            }
+            else if (e.Key == Avalonia.Input.Key.Escape)
+            {
+                if (SearchInputBox.IsFocused && viewModel.SearchQuery.Length > 0) viewModel.SearchQuery = "";
+                else viewModel.Selected = null;
             }
         };
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+
+        bool narrow = e.NewSize.Width < NarrowWidth;
+        Grid.SetColumnSpan(List, narrow ? 2 : 1);
+        Details.Classes.Set("over", narrow);
+    }
+
+    /// <summary>Panodaki metin indirilebilir bağlantı içeriyorsa döner.</summary>
+    private async Task<string?> ReadCopiedLinksAsync()
+    {
+        try
+        {
+            var text = Clipboard == null ? null : await Clipboard.TryGetTextAsync();
+            return new AddDownloadDialogViewModel("") { Url = text?.Trim() ?? "" }.DetectedUrlCount > 0 ? text!.Trim() : null;
+        }
+        catch
+        {
+            return null; // Pano başka bir programda açık olabilir
+        }
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -133,19 +170,20 @@ public partial class MainWindow : Window
                     string? customName = validUrls.Count == 1 ? dialogVm.CustomFileName : null;
                     try
                     {
-                        await vm.AddDownloadAsync(
+                        var added = await vm.AddDownloadAsync(
                             url,
                             dialogVm.DestinationDirectory,
                             dialogVm.Connections,
                             customName,
                             creds);
+                        if (validUrls.Count == 1) vm.Selected = added;
                     }
                     catch (Exception ex)
                     {
-                        // Ör. yetersiz disk alanı veya sunucuya ulaşılamaması: diğer bağlantıları eklemeye devam et
+                        // Sunucuya ulaşılamadı ya da diskte yer yok; diğer bağlantılar eklenmeye devam etsin
                         _notificationService?.ShowNotification(
-                            Strings.AddDownloadFailedTitle,
-                            $"{url}: {DownloadErrorText.Format(ex)}",
+                            Strings.AddFailed(string.IsNullOrWhiteSpace(customName) ? DownloadUrl.Create(url).GetFileNameFromUrl() : customName),
+                            DownloadErrorText.Format(ex),
                             Application.Ports.NotificationType.Error);
                     }
                 }
@@ -159,34 +197,22 @@ public partial class MainWindow : Window
         {
             try
             {
-                var dialogVm = new SettingsDialogViewModel(_settingsService, _throttler);
+                var dialogVm = new SettingsDialogViewModel(_settingsService);
                 var dialog = new SettingsDialog
                 {
                     DataContext = dialogVm
                 };
 
-                await dialog.ShowDialog<bool>(this);
+                if (await dialog.ShowDialog<bool>(this))
+                {
+                    // Aynı anda inen dosya sayısı artmış olabilir
+                    (DataContext as MainWindowViewModel)?.ProcessQueue();
+                }
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"[Settings Error] {ex}");
             }
-        }
-    }
-
-    private void OnFilterClicked(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Control { Tag: string filter } && DataContext is MainWindowViewModel vm)
-        {
-            vm.SelectedFilter = filter;
-        }
-    }
-
-    private void OnCategoryClicked(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Control { Tag: string category } && DataContext is MainWindowViewModel vm)
-        {
-            vm.SelectedCategory = category;
         }
     }
 
@@ -218,21 +244,6 @@ public partial class MainWindow : Window
     private void OnCloseClick(object? sender, RoutedEventArgs e)
     {
         Close();
-    }
-
-    private void OnRowDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
-    {
-        if (sender is Control { DataContext: DownloadItemViewModel item })
-        {
-            if (item.IsCompleted)
-            {
-                item.OpenFileCommand.Execute(null);
-            }
-            else
-            {
-                item.OpenFolderCommand.Execute(null);
-            }
-        }
     }
 
     private async void CheckAndPromptExtensionInstallation()

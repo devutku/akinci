@@ -23,6 +23,7 @@ public sealed class DownloadErrorTextTests : IDisposable
         Capture(() => DownloadCredentials.Kerberos("", "pw")),
         Capture(() => DownloadCredentials.Negotiate("", "pw")),
         new InsufficientDiskSpaceException(requiredBytes: 3L * 1024 * 1024 * 1024, availableBytes: 1536L * 1024 * 1024),
+        new DifferentFileException(expectedBytes: 2048, actualBytes: 512),
         new HtmlInsteadOfFileException(),
         new RangeNotHonoredException(chunkIndex: 2, offset: 4096),
         new ServerErrorStatusException(chunkIndex: 0, HttpStatusCode.NotFound, "Not Found"),
