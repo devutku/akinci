@@ -118,17 +118,19 @@ jobs:
             akinci-*-osx-arm64.tar.gz
             akinci-*-osx-x64.tar.gz
           body: |
-            ## 🦅 Akıncı Çok Kanallı İndirme Motoru (Beta Sürümü)
-            
-            Akıncı'nın ilk genel beta sürümüne hoş geldiniz!
-            
-            ### ✨ Öne Çıkan Özellikler:
-            * **Clean Core Mimarisi:** .NET 10 tabanlı, DI, Repository ve Use Case desenleriyle tasarlanmış bağımsız çekirdek.
-            * **Çok Kanallı & Parçalı Hızlandırma:** HTTP/HTTPS ve FTP/FTPS protokollerinde paralel parçalı dosya indirme.
-            * **Canlı VirusTotal Güvenlik Taraması:** İndirme tamamlandığında akış üzerinden eşzamanlı SHA-256 hesaplama ve 70+ antivirüs motoru analizi.
-            * **Avalonia UI Koyu Tema:** Modern koyu arayüz, gerçek zamanlı parça ilerleme grafiği ve hız sayaçları.
-            * **Sistem Tepsisi & Bildirimler:** Arka planda çalışma (minimize-to-tray) ve yerel toast masaüstü bildirimleri.
-            * **Tarayıcı Entegrasyonu:** Chrome, Microsoft Edge ve Firefox için Native Messaging Host ve sağ tık *"Akıncı ile İndir"* eklentisi.
-            
+            ## Akıncı ${{ github.ref_name }}
+
+            Windows için `Akinci-Setup-…exe` dosyasını indirip çalıştır. İndirme listen ve ayarların korunur.
+
+            Bu sürümdeki değişiklikler: [CHANGELOG.md](https://github.com/devutku/akinci/blob/${{ github.ref_name }}/CHANGELOG.md)
+
+            ### Öne çıkanlar
+            * **Arayüz:** İniyor, Bekliyor ve Tamamlandı bölümleri, dosyadaki gerçek yerlerini gösteren parça şeridi, koyu ve açık tema, Türkçe ve İngilizce.
+            * **Çok bağlantılı indirme:** HTTP/HTTPS, FTP/FTPS ve HLS. Kesilen indirme kaldığı yerden sürer.
+            * **Zamanlayıcı ve hız sınırı:** İndirmeleri belirli saatlerde başlat, hepsi bitince bilgisayarı kapat ya da uyut.
+            * **Süresi dolan bağlantı:** Yeni bağlantıyı yapıştır, inen parçalar korunur.
+            * **VirusTotal:** Biten dosyanın SHA-256 özeti 70'ten fazla antivirüs motoruna sorulur. Dosyanın kendisi gönderilmez.
+            * **Tarayıcı eklentisi:** Chrome ve Edge'deki indirmeleri Akıncı'ya aktarır.
+
             ### 🔏 Kod imzalama
             [Code signing policy](https://devutku.github.io/akinci/code-signing-policy.html) · Free code signing provided by SignPath.io, certificate by SignPath Foundation (başvuru sürüyor).
