@@ -67,7 +67,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const targetUrl = info.linkUrl || info.srcUrl;
     if (targetUrl) {
       const cookies = await getCookiesForUrl(targetUrl, tab?.url);
-      await sendToAkinci(targetUrl, tab?.url, null, cookies);
+      await sendOrDownloadInBrowser(targetUrl, tab?.url, null, cookies);
     }
   }
 });
@@ -86,11 +86,26 @@ async function handOverDownload(downloadItem) {
   return accepted;
 }
 
+// Kullanıcının "Akıncı ile indir" dediği bağlantı: Akıncı kapalıysa veya bağlantıyı almazsa dosyayı tarayıcı indirir.
+// "success": Akıncı aldı, "browser": tarayıcı indiriyor, "failed": ikisi de olmadı.
+async function sendOrDownloadInBrowser(url, referrer, customFileName, cookies) {
+  if (await sendToAkinci(url, referrer, customFileName, cookies)) return "success";
+  try {
+    await chrome.downloads.download({ url });
+    return "browser";
+  } catch (err) {
+    console.warn("[Akıncı] Tarayıcı da indiremedi:", err);
+    return "failed";
+  }
+}
+
 // 2. Sessiz Otomatik Yakalama (Determining Filename aşamasında yakalama)
 // Tarayıcı dosya adını kesinleştirmek için yanıtımızı bekler; bu sırada indirmeyi Akıncı'ya aktarmayı deneriz
 if (chrome.downloads && chrome.downloads.onDeterminingFilename) {
   chrome.downloads.onDeterminingFilename.addListener((downloadItem, suggest) => {
-    if (!shouldIntercept(downloadItem.filename, downloadItem.url)) {
+    // Eklentinin tarayıcıya bıraktığı indirme yeniden Akıncı'ya gönderilmez
+    const startedHere = downloadItem.byExtensionId === chrome.runtime.id;
+    if (startedHere || !shouldIntercept(downloadItem.filename, downloadItem.url)) {
       suggest();
       return;
     }
@@ -166,8 +181,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         customFileName += ".ts";
       }
 
-      await sendToAkinci(targetUrl, tabUrl, customFileName, cookies);
-      sendResponse({ status: "success" });
+      const accepted = await sendToAkinci(targetUrl, tabUrl, customFileName, cookies);
+      sendResponse({ status: accepted ? "success" : "failed" });
     })();
     return true; // Async yanıt için
   }
@@ -179,8 +194,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const cookies = await getCookiesForUrl(targetUrl, tabUrl);
       const customFileName = message.customFileName || null;
 
-      await sendToAkinci(targetUrl, tabUrl, customFileName, cookies);
-      sendResponse({ status: "success" });
+      sendResponse({ status: await sendOrDownloadInBrowser(targetUrl, tabUrl, customFileName, cookies) });
     })();
     return true; // Async yanıt için
   }

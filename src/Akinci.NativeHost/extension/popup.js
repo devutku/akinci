@@ -1,6 +1,7 @@
-// Akıncı Downloader Extension Popup Controller
+// Akıncı eklentisinin araç çubuğundan açılan penceresi
 
 const IPC_ENDPOINT = "http://127.0.0.1:49500/add-download/";
+const MAX_STRIP_PARTS = 24;
 
 const TARGET_EXTENSIONS = [
   ".zip", ".rar", ".7z", ".tar", ".gz", ".iso", ".img",
@@ -10,124 +11,124 @@ const TARGET_EXTENSIONS = [
 ];
 
 let grabbedUrls = [];
+const $ = (id) => document.getElementById(id);
 
-document.addEventListener("DOMContentLoaded", async () => {
-  const statusDot = document.getElementById("statusDot");
-  const statusLabel = document.getElementById("statusLabel");
-  const disconnectedBanner = document.getElementById("disconnectedBanner");
+document.addEventListener("DOMContentLoaded", () => {
+  $("versionText").textContent = `Eklenti sürümü ${chrome.runtime.getManifest().version}`;
 
-  const toggleIntercept = document.getElementById("toggleIntercept");
-  const toggleCopyPrompt = document.getElementById("toggleCopyPrompt");
-
-  const btnGrabLinks = document.getElementById("btnGrabLinks");
-  const grabResults = document.getElementById("grabResults");
-  const grabCountText = document.getElementById("grabCountText");
-  const grabList = document.getElementById("grabList");
-  const btnSendAllGrabbed = document.getElementById("btnSendAllGrabbed");
-
-  // 1. Ayarları Yükle
+  // 1. Tercihler (varsayılan: ikisi de açık)
   chrome.storage.local.get(["interceptDownloads", "copyPromptEnabled"], (data) => {
-    toggleIntercept.checked = data.interceptDownloads !== false; // Varsayılan true
-    toggleCopyPrompt.checked = data.copyPromptEnabled !== false; // Varsayılan true
+    $("toggleIntercept").checked = data.interceptDownloads !== false;
+    $("toggleCopyPrompt").checked = data.copyPromptEnabled !== false;
   });
+  $("toggleIntercept").addEventListener("change", (e) => chrome.storage.local.set({ interceptDownloads: e.target.checked }));
+  $("toggleCopyPrompt").addEventListener("change", (e) => chrome.storage.local.set({ copyPromptEnabled: e.target.checked }));
 
-  toggleIntercept.addEventListener("change", () => {
-    chrome.storage.local.set({ interceptDownloads: toggleIntercept.checked });
-  });
+  // 2. Akıncı açık mı
+  checkDesktopConnection();
 
-  toggleCopyPrompt.addEventListener("change", () => {
-    chrome.storage.local.set({ copyPromptEnabled: toggleCopyPrompt.checked });
-  });
-
-  // 2. Akıncı Masaüstü Bağlantısını Kontrol Et
-  checkDesktopConnection(statusDot, statusLabel, disconnectedBanner);
-
-  // 3. Aktif Sayfadaki İndirilebilir Linkleri Tara (Link Grabber)
-  btnGrabLinks.addEventListener("click", async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab || !tab.id) return;
-
-    try {
-      const results = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        func: extractDownloadLinksOnPage,
-        args: [TARGET_EXTENSIONS]
-      });
-
-      const links = results[0]?.result || [];
-      grabbedUrls = links;
-
-      grabList.innerHTML = "";
-      if (links.length === 0) {
-        grabCountText.textContent = "İndirilebilir bağlantı bulunamadı";
-        btnSendAllGrabbed.style.display = "none";
-      } else {
-        grabCountText.textContent = `${links.length} adet dosya bağlantısı bulundu`;
-        btnSendAllGrabbed.style.display = "block";
-
-        links.forEach(item => {
-          const li = document.createElement("li");
-          li.className = "grab-item";
-          li.title = item.url;
-          li.textContent = item.text || item.filename || item.url;
-          grabList.appendChild(li);
-        });
-      }
-
-      grabResults.style.display = "block";
-    } catch (err) {
-      console.warn("Link tarama hatası:", err);
-      grabCountText.textContent = "Bu sayfada tarama yapılamıyor";
-      grabResults.style.display = "block";
-      btnSendAllGrabbed.style.display = "none";
-    }
-  });
-
-  // 4. Tüm Taranan Linkleri Akıncı'ya Aktar
-  btnSendAllGrabbed.addEventListener("click", () => {
-    if (grabbedUrls.length === 0) return;
-
-    btnSendAllGrabbed.textContent = "Aktarılıyor...";
-    btnSendAllGrabbed.disabled = true;
-
-    grabbedUrls.forEach((item, index) => {
-      setTimeout(() => {
-        chrome.runtime.sendMessage({
-          type: "AKINCI_DOWNLOAD_URL",
-          url: item.url,
-          customFileName: item.filename || null
-        });
-      }, index * 100);
-    });
-
-    setTimeout(() => {
-      btnSendAllGrabbed.textContent = "Akıncı'ya Aktarıldı ✓";
-    }, grabbedUrls.length * 100 + 400);
-  });
+  // 3. Açık sayfadaki dosyalar
+  $("btnGrabLinks").addEventListener("click", findFiles);
+  $("btnSendAllGrabbed").addEventListener("click", sendFiles);
 });
 
-async function checkDesktopConnection(statusDot, statusLabel, disconnectedBanner) {
+function showResult(text, failed = false) {
+  $("grabCountText").textContent = text;
+  $("grabCountText").classList.toggle("failed", failed);
+  $("grabResults").hidden = false;
+}
+
+async function findFiles() {
+  $("grabList").replaceChildren();
+  $("sendStrip").hidden = true;
+  $("btnSendAllGrabbed").hidden = true;
+  grabbedUrls = [];
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 1200);
-
-    const res = await fetch(IPC_ENDPOINT, {
-      method: "OPTIONS",
-      signal: controller.signal
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: extractDownloadLinksOnPage,
+      args: [TARGET_EXTENSIONS]
     });
-    clearTimeout(timeoutId);
+    grabbedUrls = results[0]?.result || [];
+  } catch (err) {
+    // Tarayıcının kendi sayfaları ve mağaza sayfaları eklentilere kapalıdır
+    console.warn("[Akıncı] Sayfa taranamadı:", err);
+    showResult("Tarayıcı bu sayfanın taranmasına izin vermiyor.", true);
+    return;
+  }
 
-    if (res.status === 204 || res.ok) {
-      statusDot.className = "status-dot connected";
-      statusLabel.textContent = "Akıncı Bağlı";
-      disconnectedBanner.style.display = "none";
-      return;
-    }
+  if (grabbedUrls.length === 0) {
+    showResult("Bu sayfada indirilecek dosya yok.");
+    return;
+  }
+
+  showResult(`${grabbedUrls.length} dosya bulundu`);
+  $("grabList").append(...grabbedUrls.map((item) => {
+    const row = document.createElement("li");
+    const type = document.createElement("i");
+    const name = document.createElement("span");
+    row.title = item.url;
+    type.textContent = item.filename.split(".").pop().toLowerCase();
+    name.textContent = item.filename;
+    row.append(type, name);
+    return row;
+  }));
+  $("btnGrabLinks").textContent = "Yeniden bul";
+  $("btnSendAllGrabbed").textContent = grabbedUrls.length === 1 ? "Dosyayı indir" : `${grabbedUrls.length} dosyayı indir`;
+  $("btnSendAllGrabbed").disabled = false;
+  $("btnSendAllGrabbed").hidden = false;
+}
+
+// Dosyaları Akıncı'ya gönderir. Akıncı'nın almadıklarını tarayıcı indirir; sonuç ikisini ayrı söyler.
+async function sendFiles() {
+  const button = $("btnSendAllGrabbed");
+  const files = grabbedUrls;
+  button.disabled = true;
+  button.textContent = "Gönderiliyor…";
+  $("btnGrabLinks").disabled = true;
+
+  const parts = Array.from({ length: Math.min(files.length, MAX_STRIP_PARTS) }, () => document.createElement("i"));
+  $("sendStrip").replaceChildren(...parts);
+  $("sendStrip").hidden = false;
+
+  const counts = { success: 0, browser: 0, failed: 0 };
+  let sent = 0;
+  await Promise.all(files.map(async (item, index) => {
+    await new Promise((resolve) => setTimeout(resolve, index * 100));
+    const reply = await chrome.runtime.sendMessage({
+      type: "AKINCI_DOWNLOAD_URL",
+      url: item.url,
+      customFileName: item.filename || null
+    }).catch(() => null);
+    const status = reply?.status in counts ? reply.status : "failed";
+    counts[status]++;
+    if (status === "failed") return;
+    sent++;
+    parts.slice(0, Math.floor(sent / files.length * parts.length)).forEach((p) => p.classList.add("done"));
+  }));
+
+  $("btnGrabLinks").disabled = false;
+  const results = [];
+  if (counts.success) results.push(`${counts.success} dosya Akıncı'ya eklendi`);
+  if (counts.browser) results.push(`${counts.browser} dosyayı tarayıcı indiriyor`);
+  if (counts.failed) results.push(`${counts.failed} dosya indirilemedi`);
+  showResult(results.join(", "), counts.failed > 0);
+  button.hidden = true;
+  if (counts.success < files.length) checkDesktopConnection();
+}
+
+async function checkDesktopConnection() {
+  let connected = false;
+  try {
+    const res = await fetch(IPC_ENDPOINT, { method: "OPTIONS", signal: AbortSignal.timeout(1200) });
+    connected = res.ok;
   } catch { }
 
-  statusDot.className = "status-dot disconnected";
-  statusLabel.textContent = "Bağlantı Yok";
-  disconnectedBanner.style.display = "block";
+  $("statusLabel").className = `status ${connected ? "connected" : "disconnected"}`;
+  $("statusLabel").textContent = connected ? "Akıncı açık" : "Akıncı kapalı";
+  $("disconnectedBanner").hidden = connected;
 }
 
 // Sayfa içinde çalıştırılacak fonksiyon
@@ -144,16 +145,15 @@ function extractDownloadLinksOnPage(extensions) {
       const u = new URL(href);
       if (u.protocol !== "http:" && u.protocol !== "https:" && u.protocol !== "ftp:") return;
 
-      const path = u.pathname.toLowerCase();
-      const hasMatchingExt = extensions.some(ext => path.endsWith(ext));
+      const path = u.pathname;
+      const hasMatchingExt = extensions.some(ext => path.toLowerCase().endsWith(ext));
 
       if (hasMatchingExt) {
         seen.add(href);
         const filename = path.substring(path.lastIndexOf("/") + 1);
         list.push({
           url: href,
-          filename: decodeURIComponent(filename),
-          text: (a.textContent || "").trim() || filename
+          filename: decodeURIComponent(filename)
         });
       }
     } catch { }

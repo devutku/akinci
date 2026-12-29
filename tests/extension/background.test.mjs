@@ -8,14 +8,16 @@ const source = readFileSync(new URL("../../src/Akinci.NativeHost/extension/backg
 
 // nativeResponse: köprünün yanıtı, köprü kurulu değilse null. httpOk: 127.0.0.1 yedeğinin sonucu.
 // settings: açılır penceredeki anahtarlar.
-async function intercept({ nativeResponse, httpOk = false, filename = "arsiv.zip", settings = {} }) {
+// ask: sayfadaki düğmeden gelen istek; verilirse yakalama yerine bunun yanıtı denenir.
+async function intercept({ nativeResponse, httpOk = false, filename = "arsiv.zip", settings = {}, startedBy, ask }) {
   const events = [];
-  let onDetermining;
+  let onDetermining, onMessage;
   const ignore = { addListener() {} };
   const chrome = {
     i18n: { getMessage: (key) => key },
     runtime: {
-      lastError: null, onInstalled: ignore, onMessage: ignore,
+      id: "akinci", lastError: null, onInstalled: ignore,
+      onMessage: { addListener: (listener) => { onMessage = listener; } },
       sendNativeMessage(host, payload, callback) {
         chrome.runtime.lastError = nativeResponse ? null : { message: "host not found" };
         callback(nativeResponse ?? undefined);
@@ -28,7 +30,8 @@ async function intercept({ nativeResponse, httpOk = false, filename = "arsiv.zip
     downloads: {
       onDeterminingFilename: { addListener: (listener) => { onDetermining = listener; } },
       cancel: (id, callback) => { events.push("cancel"); callback(); },
-      erase: () => events.push("erase")
+      erase: () => events.push("erase"),
+      download: async () => { events.push("browser"); return 2; }
     }
   };
   const fetch = async () => {
@@ -38,7 +41,8 @@ async function intercept({ nativeResponse, httpOk = false, filename = "arsiv.zip
   };
   vm.runInNewContext(source, { chrome, fetch, navigator: {}, console: { log() {}, warn() {}, error() {} } });
 
-  onDetermining({ id: 1, url: `https://example.com/${filename}`, filename }, () => events.push("browser"));
+  if (ask) onMessage({ type: ask, url: "https://example.com/a.zip", streamUrl: "https://example.com/a.m3u8" }, {}, (reply) => events.push(reply.status));
+  else onDetermining({ id: 1, url: `https://example.com/${filename}`, filename, byExtensionId: startedBy }, () => events.push("browser"));
   await new Promise((resolve) => setTimeout(resolve, 20));
   return events;
 }
@@ -66,4 +70,20 @@ test("yakalama kapatıldıysa indirmeyi tarayıcı yapar", async () => {
 
 test("desteklenmeyen türlere dokunulmaz", async () => {
   assert.deepEqual(await intercept({ nativeResponse: { status: "success" }, filename: "sayfa.html" }), ["browser"]);
+});
+
+test("eklentinin tarayıcıya bıraktığı indirme yeniden Akıncı'ya gönderilmez", async () => {
+  assert.deepEqual(await intercept({ nativeResponse: { status: "success" }, startedBy: "akinci" }), ["browser"]);
+});
+
+test("düğmeyle istenen dosyayı Akıncı alırsa tarayıcı indirmez", async () => {
+  assert.deepEqual(await intercept({ nativeResponse: { status: "success" }, ask: "AKINCI_DOWNLOAD_URL" }), ["success"]);
+});
+
+test("Akıncı kapalıyken düğmeyle istenen dosyayı tarayıcı indirir", async () => {
+  assert.deepEqual(await intercept({ nativeResponse: null, ask: "AKINCI_DOWNLOAD_URL" }), ["http", "browser", "browser"]);
+});
+
+test("Akıncı kapalıyken yayın için başarı söylenmez", async () => {
+  assert.deepEqual(await intercept({ nativeResponse: null, ask: "AKINCI_DOWNLOAD_STREAM" }), ["http", "failed"]);
 });

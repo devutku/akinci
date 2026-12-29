@@ -1,6 +1,8 @@
 // Akıncı Downloader - Media & Link Copy Overlay Content Script
 
 (function () {
+    const CLOSE_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>';
+
     let overlayRoot = null;
     let currentMediaBadge = null;
     let currentCopyBadge = null;
@@ -39,7 +41,7 @@
     // 1. Akış / Medya Dinleyicisi
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (message.type === "AKINCI_MEDIA_DETECTED") {
-            handleMediaDetected(message.streamUrl, message.tabTitle || document.title);
+            handleMediaDetected(message.streamUrl, document.title || message.tabTitle);
             sendResponse({ received: true });
         }
     });
@@ -73,15 +75,9 @@
 
         container.innerHTML = `
             <div class="akinci-media-badge">
-                ${isLive ? '<span class="akinci-pulse-dot" title="Canlı Akış Algılandı"></span>' : ''}
-                <button class="akinci-media-btn" id="akinci-trigger-download" title="Bu medyayı Akıncı ile İndir">
-                    <svg class="akinci-media-icon" viewBox="0 0 24 24">
-                        <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/>
-                    </svg>
-                    <span>${isLive ? "Yayını İndir" : "Videoyu İndir"}</span>
-                </button>
                 <span class="akinci-media-title" title="${escapeHtml(displayTitle)}">${escapeHtml(displayTitle)}</span>
-                <button class="akinci-close-btn" id="akinci-dismiss-btn" title="Kapat">✕</button>
+                <button class="akinci-media-btn" id="akinci-trigger-download">${isLive ? "Yayını indir" : "Videoyu indir"}</button>
+                <button class="akinci-close-btn" id="akinci-dismiss-btn" title="Kapat" aria-label="Kapat">${CLOSE_ICON}</button>
             </div>
         `;
 
@@ -92,25 +88,13 @@
         const dismissBtn = container.querySelector("#akinci-dismiss-btn");
 
         downloadBtn.addEventListener("click", () => {
-            downloadBtn.classList.add("akinci-success");
-            downloadBtn.innerHTML = `
-                <svg class="akinci-media-icon" viewBox="0 0 24 24">
-                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
-                </svg>
-                <span>Akıncı'ya Aktarıldı</span>
-            `;
-
-            chrome.runtime.sendMessage({
+            sendAndShowResult(downloadBtn, {
                 type: "AKINCI_DOWNLOAD_STREAM",
                 streamUrl: streamUrl,
                 title: displayTitle
-            });
-
-            setTimeout(() => {
-                dismissElement(container, () => {
-                    currentMediaBadge = null;
-                });
-            }, 2500);
+            }, () => dismissElement(container, () => {
+                currentMediaBadge = null;
+            }));
         });
 
         dismissBtn.addEventListener("click", () => {
@@ -194,19 +178,9 @@
 
         container.innerHTML = `
             <div class="akinci-copy-badge">
-                <div class="akinci-copy-icon-wrap" title="Akıncı Downloader">
-                    <svg class="akinci-media-icon" viewBox="0 0 24 24">
-                        <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/>
-                    </svg>
-                </div>
-                <div class="akinci-copy-details">
-                    <span class="akinci-copy-tag">Bağlantı Algılandı</span>
-                    <span class="akinci-media-title" title="${escapeHtml(url)}">${escapeHtml(displayFileName)}</span>
-                </div>
-                <button class="akinci-media-btn" id="akinci-trigger-copy-download" title="Bu bağlantıyı Akıncı ile İndir">
-                    <span>Akıncı ile İndir</span>
-                </button>
-                <button class="akinci-close-btn" id="akinci-dismiss-copy-btn" title="Kapat">✕</button>
+                <span class="akinci-media-title" title="${escapeHtml(url)}">${escapeHtml(displayFileName)}</span>
+                <button class="akinci-media-btn" id="akinci-trigger-copy-download">Akıncı ile indir</button>
+                <button class="akinci-close-btn" id="akinci-dismiss-copy-btn" title="Kapat" aria-label="Kapat">${CLOSE_ICON}</button>
                 <div class="akinci-progress-track">
                     <div class="akinci-progress-bar"></div>
                 </div>
@@ -222,6 +196,7 @@
 
         let dismissTimeout = null;
         let isHovered = false;
+        let sent = false;
 
         function startDismissTimer(durationMs) {
             clearTimeout(dismissTimeout);
@@ -246,33 +221,24 @@
 
         badgeElem.addEventListener("mouseleave", () => {
             isHovered = false;
+            if (sent) return; // Sonuç gösterildikten sonra kendi kapanır
             startDismissTimer(3000); // Fare çekildiğinde 3 saniye sonra kapat
         });
 
         downloadBtn.addEventListener("click", () => {
             clearTimeout(dismissTimeout);
-            downloadBtn.classList.add("akinci-success");
-            downloadBtn.innerHTML = `
-                <svg class="akinci-media-icon" viewBox="0 0 24 24">
-                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
-                </svg>
-                <span>Akıncı'ya Aktarıldı</span>
-            `;
-
-            chrome.runtime.sendMessage({
+            sent = true;
+            container.querySelector(".akinci-progress-track").remove();
+            sendAndShowResult(downloadBtn, {
                 type: "AKINCI_DOWNLOAD_URL",
                 url: url,
                 title: displayFileName,
                 referrer: window.location.href
-            });
-
-            setTimeout(() => {
-                dismissElement(container, () => {
-                    if (currentCopyBadge === container) {
-                        currentCopyBadge = null;
-                    }
-                });
-            }, 1800);
+            }, () => dismissElement(container, () => {
+                if (currentCopyBadge === container) {
+                    currentCopyBadge = null;
+                }
+            }));
         });
 
         dismissBtn.addEventListener("click", () => {
@@ -283,6 +249,18 @@
                 }
             });
         });
+    }
+
+    // Bağlantıyı gönderir ve düğmede gerçekten ne olduğunu yazar
+    async function sendAndShowResult(button, message, close) {
+        button.disabled = true;
+        button.textContent = "Gönderiliyor…";
+        const reply = await chrome.runtime.sendMessage(message).catch(() => null);
+        const texts = { success: "Akıncı'ya eklendi", browser: "Tarayıcı indiriyor" };
+        const text = texts[reply?.status];
+        button.textContent = text || "Akıncı açık değil";
+        button.classList.add(text ? "akinci-success" : "akinci-failed");
+        setTimeout(close, text ? 2000 : 4000);
     }
 
     function dismissElement(elem, callback) {

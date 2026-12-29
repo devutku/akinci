@@ -2,95 +2,47 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <title>Akıncı Downloader</title>
+  <meta name="color-scheme" content="dark light">
+  <title>Akıncı</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="popup-container">
-    <!-- Header -->
-    <header class="popup-header">
-      <div class="brand">
-        <img src="icon-48.png" alt="Akıncı" class="brand-logo">
-        <div class="brand-text">
-          <span class="brand-title">AKINCI</span>
-          <span class="brand-subtitle">İndirme Yöneticisi</span>
-        </div>
+  <header>
+    <img src="mark.svg" alt="">
+    <h1>Akıncı</h1>
+    <span class="status" id="statusLabel" role="status">Bakılıyor…</span>
+  </header>
+
+  <main>
+    <p class="notice" id="disconnectedBanner" hidden>Akıncı'yı açana kadar dosyaları tarayıcı indirir.</p>
+
+    <label class="setting">
+      <span>
+        <b>İndirmeleri yakala</b>
+        <small>Tarayıcıdaki indirmeler Akıncı'ya geçer.</small>
+      </span>
+      <input type="checkbox" id="toggleIntercept" checked>
+    </label>
+    <label class="setting">
+      <span>
+        <b>Kopyalanan bağlantıyı yakala</b>
+        <small>Kopyalayınca sayfada düğme çıkar.</small>
+      </span>
+      <input type="checkbox" id="toggleCopyPrompt" checked>
+    </label>
+
+    <section>
+      <button id="btnGrabLinks">Bu sayfadaki dosyaları bul</button>
+      <div id="grabResults" hidden>
+        <p id="grabCountText" role="status"></p>
+        <ul id="grabList"></ul>
+        <div class="strip" id="sendStrip" hidden></div>
+        <button class="primary" id="btnSendAllGrabbed" hidden></button>
       </div>
-      <div class="status-indicator" id="statusIndicator" title="Akıncı Masaüstü Bağlantısı">
-        <span class="status-dot checking" id="statusDot"></span>
-        <span class="status-label" id="statusLabel">Kontrol ediliyor...</span>
-      </div>
-    </header>
+    </section>
+  </main>
 
-    <!-- Main Content -->
-    <main class="popup-body">
-      <!-- Quick Toggles Card -->
-      <section class="card">
-        <div class="toggle-row">
-          <div class="toggle-info">
-            <span class="toggle-title">Otomatik İndirme Yakalama</span>
-            <span class="toggle-desc">Tarayıcı indirmelerini Akıncı motoruna yönlendirir.</span>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="toggleIntercept" checked>
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="toggle-row">
-          <div class="toggle-info">
-            <span class="toggle-title">Kopyalanan Link Pop-up'ı</span>
-            <span class="toggle-desc">Link kopyaladığınızda sağ üstte hızlı indirme rozeti gösterir.</span>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="toggleCopyPrompt" checked>
-            <span class="slider"></span>
-          </label>
-        </div>
-      </section>
-
-      <!-- Page Actions Card (Link Grabber) -->
-      <section class="card">
-        <div class="card-header">
-          <span class="card-title">Aktif Sayfa Araçları</span>
-        </div>
-
-        <button class="action-btn" id="btnGrabLinks">
-          <svg class="btn-icon" viewBox="0 0 24 24">
-            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
-          </svg>
-          <div class="btn-content">
-            <span class="btn-title">Sayfadaki Bağlantıları Tara</span>
-            <span class="btn-desc" id="grabSummary">Sayfadaki tüm dosya ve medya linklerini bul</span>
-          </div>
-        </button>
-
-        <!-- Grabbed Links Results Preview (Hidden by default) -->
-        <div class="grab-results" id="grabResults" style="display: none;">
-          <div class="grab-results-header">
-            <span id="grabCountText">0 bağlantı bulundu</span>
-            <button class="link-action-btn" id="btnSendAllGrabbed">Tümünü Akıncı'ya Gönder</button>
-          </div>
-          <ul class="grab-list" id="grabList"></ul>
-        </div>
-      </section>
-
-      <!-- App Status Banner if Disconnected -->
-      <div class="disconnected-banner" id="disconnectedBanner" style="display: none;">
-        <span>Akıncı Masaüstü uygulaması çalışmıyor. İndirmeler için uygulamayı açın.</span>
-      </div>
-    </main>
-
-    <!-- Footer -->
-    <footer class="popup-footer">
-      <span>Akıncı v1.0.2</span>
-      <span class="footer-dot">•</span>
-      <span>Clean Core .NET 10</span>
-    </footer>
-  </div>
-
+  <footer id="versionText"></footer>
   <script src="popup.js"></script>
 </body>
 </html>

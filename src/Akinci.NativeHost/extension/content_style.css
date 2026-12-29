@@ -1,6 +1,19 @@
-/* Akıncı Downloader - Media & Link Copy Overlay Styles */
+/* Akıncı: sayfada çıkan indirme düğmesi ve kopyalama bildirimi.
+   Renkler masaüstü uygulamasıyla aynı: src/Akinci.UI/Styles/Colors.axaml */
 
 #akinci-overlay-root {
+    --akinci-ground: #20212B;
+    --akinci-raise: #2D2F3C;
+    --akinci-line: #383A49;
+    --akinci-text: #EAF0F4;
+    --akinci-muted: #A9B0C0;
+    --akinci-flow: #5FA9A6;
+    --akinci-good: #8FCBC4;
+    --akinci-track: #383C4A;
+    --akinci-gold: #E3B05C;
+    --akinci-gold-high: #EFC57E;
+    --akinci-bad: #F49A84;
+
     position: fixed;
     top: 24px;
     right: 24px;
@@ -10,239 +23,127 @@
     gap: 12px;
     align-items: flex-end;
     pointer-events: none;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     user-select: none;
 }
 
-/* Fallback container if root not used */
-.akinci-media-badge-container {
+@media (prefers-color-scheme: light) {
+    #akinci-overlay-root {
+        --akinci-ground: #F7F9FB;
+        --akinci-raise: #DBE4E9;
+        --akinci-line: #CAD5DB;
+        --akinci-text: #23252F;
+        --akinci-muted: #545B6B;
+        --akinci-flow: #2C7C80;
+        --akinci-good: #256D70;
+        --akinci-track: #D2DDE2;
+        --akinci-gold: #E2A748;
+        --akinci-gold-high: #EDBB68;
+        --akinci-bad: #A93A22;
+    }
+}
+
+/* Sitenin kendi düğme ve yazı stilleri içeri sızmasın */
+#akinci-overlay-root :is(div, span, button) {
+    all: revert;
+    box-sizing: border-box;
+    font: 400 14px/1.4 "Segoe UI", system-ui, sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+#akinci-overlay-root .akinci-media-badge-container {
     pointer-events: auto;
-    animation: akinci-slide-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: akinci-slide-in 0.2s ease-out;
 }
 
 @keyframes akinci-slide-in {
-    from {
-        opacity: 0;
-        transform: translateY(-16px) scale(0.96);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+    from { opacity: 0; transform: translateY(-12px); }
 }
 
-/* 1. Medya (HLS/DASH/Video) Rozeti */
-.akinci-media-badge {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: rgba(18, 20, 29, 0.94);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(79, 140, 255, 0.35);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 16px rgba(79, 140, 255, 0.2);
-    border-radius: 24px;
-    padding: 6px 14px 6px 8px;
-    color: #F0F3F8;
-    transition: all 0.25s ease;
-    pointer-events: auto;
-}
-
-.akinci-media-badge:hover {
-    background: rgba(24, 28, 42, 0.98);
-    border-color: rgba(79, 140, 255, 0.65);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 24px rgba(79, 140, 255, 0.35);
-    transform: translateY(-2px);
-}
-
-/* 2. Kopyalanan Bağlantı Pop-up Kartı */
-.akinci-copy-badge {
+#akinci-overlay-root .akinci-media-badge,
+#akinci-overlay-root .akinci-copy-badge {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 12px;
-    background: rgba(15, 17, 26, 0.96);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(56, 189, 248, 0.4);
-    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.55), 0 0 20px rgba(56, 189, 248, 0.2);
-    border-radius: 16px;
-    padding: 10px 14px 12px 12px;
-    color: #F8FAFC;
-    transition: all 0.25s ease;
-    pointer-events: auto;
+    gap: 8px;
+    max-width: 440px;
+    padding: 10px 8px 10px 16px;
     overflow: hidden;
-    min-width: 280px;
-    max-width: 420px;
+    background: var(--akinci-ground);
+    border: 1px solid var(--akinci-line);
+    border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+    color: var(--akinci-text);
 }
 
-.akinci-copy-badge:hover {
-    background: rgba(20, 24, 38, 0.98);
-    border-color: rgba(56, 189, 248, 0.75);
-    box-shadow: 0 14px 42px rgba(0, 0, 0, 0.65), 0 0 28px rgba(56, 189, 248, 0.35);
-    transform: translateY(-2px);
-}
-
-.akinci-copy-badge:hover .akinci-progress-bar {
-    animation-play-state: paused;
-}
-
-.akinci-copy-icon-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    background: rgba(56, 189, 248, 0.15);
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    border-radius: 10px;
-    color: #38BDF8;
-    flex-shrink: 0;
-}
-
-.akinci-copy-details {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    flex-grow: 1;
-    min-width: 0;
-}
-
-.akinci-copy-tag {
-    font-size: 10px;
-    font-weight: 700;
-    color: #38BDF8;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-}
-
-.akinci-copy-details .akinci-media-title {
-    font-size: 13px;
+#akinci-overlay-root .akinci-media-title {
+    max-width: 220px;
+    margin-right: 6px;
+    overflow: hidden;
+    color: var(--akinci-text);
     font-weight: 600;
-    color: #F1F5F9;
-    max-width: 200px;
-    white-space: nowrap;
-    overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-/* İlerleme Zamanlayıcı Çubuğu */
-.akinci-progress-track {
+#akinci-overlay-root .akinci-media-btn {
+    flex: none;
+    height: 34px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--akinci-gold);
+    color: #221809;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#akinci-overlay-root .akinci-media-btn:hover { background: var(--akinci-gold-high); }
+#akinci-overlay-root .akinci-media-btn:disabled { background: var(--akinci-raise); color: var(--akinci-muted); cursor: default; }
+#akinci-overlay-root .akinci-media-btn.akinci-success { color: var(--akinci-good); }
+#akinci-overlay-root .akinci-media-btn.akinci-failed { color: var(--akinci-bad); }
+
+#akinci-overlay-root .akinci-close-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--akinci-muted);
+    cursor: pointer;
+}
+
+#akinci-overlay-root .akinci-close-btn:hover { background: var(--akinci-raise); color: var(--akinci-text); }
+#akinci-overlay-root button:focus-visible { outline: 2px solid var(--akinci-gold); outline-offset: 2px; }
+
+/* Bildirimin kendi kapanmasına kalan süre */
+#akinci-overlay-root .akinci-progress-track {
     position: absolute;
+    right: 0;
     bottom: 0;
     left: 0;
-    right: 0;
     height: 3px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--akinci-track);
 }
 
-.akinci-progress-bar {
+#akinci-overlay-root .akinci-progress-bar {
     height: 100%;
-    width: 100%;
-    background: linear-gradient(90deg, #38BDF8, #2563EB);
+    background: var(--akinci-flow);
+    transform-origin: left;
     animation: akinci-timeout-bar 6s linear forwards;
 }
 
+#akinci-overlay-root .akinci-copy-badge:hover .akinci-progress-bar { animation-play-state: paused; }
+
 @keyframes akinci-timeout-bar {
-    from {
-        width: 100%;
-    }
-    to {
-        width: 0%;
-    }
+    to { transform: scaleX(0); }
 }
 
-/* Butonlar & İkonlar */
-.akinci-media-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: linear-gradient(135deg, #0284C7 0%, #2563EB 100%);
-    color: #FFFFFF;
-    border: none;
-    border-radius: 10px;
-    padding: 7px 14px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
-    transition: all 0.2s ease;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.akinci-media-btn:hover {
-    background: linear-gradient(135deg, #38BDF8 0%, #1D4ED8 100%);
-    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.55);
-}
-
-.akinci-media-btn:active {
-    transform: scale(0.96);
-}
-
-.akinci-media-btn.akinci-success {
-    background: linear-gradient(135deg, #059669 0%, #10B981 100%);
-    box-shadow: 0 2px 10px rgba(16, 185, 129, 0.4);
-    pointer-events: none;
-}
-
-.akinci-media-icon {
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-    flex-shrink: 0;
-}
-
-.akinci-pulse-dot {
-    width: 8px;
-    height: 8px;
-    background-color: #EF4444;
-    border-radius: 50%;
-    animation: akinci-pulse 1.8s infinite;
-    flex-shrink: 0;
-}
-
-@keyframes akinci-pulse {
-    0% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-    }
-    70% {
-        box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
-    }
-    100% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
-    }
-}
-
-.akinci-media-title {
-    font-size: 12px;
-    font-weight: 500;
-    color: #CBD5E1;
-    max-width: 180px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.akinci-close-btn {
-    background: transparent;
-    border: none;
-    color: #94A3B8;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    font-size: 13px;
-    line-height: 1;
-    transition: all 0.15s ease;
-    padding: 0;
-    flex-shrink: 0;
-}
-
-.akinci-close-btn:hover {
-    color: #F8FAFC;
-    background: rgba(255, 255, 255, 0.12);
+@media (prefers-reduced-motion: reduce) {
+    #akinci-overlay-root .akinci-media-badge-container { animation: none; }
 }

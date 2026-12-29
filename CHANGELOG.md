@@ -4,7 +4,7 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanmaktadır ve bu proje [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uymaktadır.
 
-## [Yayınlanmadı] (Unreleased)
+## [1.2.0] - 2026-12-29
 
 ### ✨ Eklenenler (Added)
 - **Yenilenen Arayüz:**
@@ -31,7 +31,7 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
   - Sayı ve harf desenlerini (`[01-50]`, `[1-100]`, `[a-z]`) otomatik genişleten `BatchUrlExpander` eklendi.
   - Kullanıcılar tek bir şablon URL girerek (`http://site.com/track_[01-20].mp3`) onlarca veya yüzlerce dosyayı aynı anda kuyruğa alabilir.
 - **Tarayıcı Eklentisi Açılır Penceresi (Extension Popup & Link Grabber - Faz 3 & 5):**
-  - Chrome ve Edge araç çubuğu simgesine tıklandığında açılan koyu temalı zarif kontrol penceresi (`popup.html`).
+  - Araç çubuğundaki Akıncı simgesine tıklayınca açılan pencere (`popup.html`), masaüstü uygulamasıyla aynı tasarımda; tarayıcının koyu ya da açık temasına uyar.
   - Akıncı masaüstü bağlantı durumu (Yeşil/Kırmızı rozet), otomatik yakalama açma/kapama anahtarı ve aktif sekmedeki tüm dosya bağlantılarını tek tıkla Akıncı'ya aktaran *Link Grabber* aracı eklendi.
 - **İngilizce Arayüz:** Masaüstü uygulaması artık Türkçe ve İngilizce kullanılabilir. **Ayarlar → Dil / Language** ile "Sistem dili", "Türkçe" veya "English" seçilir; değişiklik Akıncı yeniden başlatıldığında uygulanır.
   - Yeni kurulumlar Windows'un görüntüleme dilini izler: Windows Türkçe ise Türkçe, değilse İngilizce açılır.
@@ -48,7 +48,7 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 - **"Baştan indir" Dosyayı Siliyordu:** Tamamlanmış bir indirme yeniden başlatıldığında dosya siliniyor ama yeniden inmiyordu. Artık gerçekten yeniden iner; bağlantı çalışmıyorsa mevcut dosya korunur.
 - **"Dosyayı da sil" Başka Dosyaları da Siliyordu:** Adı indirilen dosyanın adıyla başlayan dosyalara (ör. `arsiv.zip.notlar.txt`) artık dokunulmaz.
 - **Hatalı Bağlantı Uygulamayı Kapatıyordu:** 404 veren veya ulaşılamayan bir bağlantı eklendiğinde bildirim gösterilir.
-- **Tarayıcı Eklentisi (1.1.1):** Tarayıcının indirmesi ancak Akıncı kabul ettikten sonra iptal edilir. Akıncı kapalıysa dosyayı tarayıcı indirir.
+- **Tarayıcı Eklentisi (1.1.1):** Tarayıcının indirmesi ancak Akıncı kabul ettikten sonra iptal edilir. Akıncı kapalıysa dosyayı tarayıcı indirir; bu, sağ tık menüsü ve sayfadaki düğmeler için de geçerlidir. Düğmeler artık gerçekten ne olduğunu yazar, Akıncı kapalıyken "aktarıldı" demez.
 - **Sunucuda Değişen Dosya:** Devam ettirilen indirmenin dosyası sunucuda değişmişse eski ve yeni içerik karışmaz, indirme baştan başlar.
 - **Takılan Bağlantı:** Sunucu 30 saniye veri göndermezse yeniden bağlanılır. Deneme hakkı, indirme ilerledikçe yenilenir.
 - **Parçalı İndirmeyi Desteklemeyen Sunucular:** Bağlantı koptuğunda indirme hatayla bitmez, baştan başlar.
