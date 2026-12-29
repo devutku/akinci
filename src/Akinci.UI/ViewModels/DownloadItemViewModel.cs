@@ -29,6 +29,7 @@ public partial class DownloadItemViewModel : ObservableObject
     private readonly RestartDownloadCommandHandler _restartHandler;
     private CancellationTokenSource? _downloadCts;
     private Task? _activeRun;
+    private bool _isPausing;
 
     /// <summary>
     /// Görevin son bilinen hâli. İndirme işleyicileri depodan yüklenen kendi kopyalarıyla çalıştığı için
@@ -159,6 +160,9 @@ public partial class DownloadItemViewModel : ObservableObject
     {
         Dispatcher.UIThread.Post(() =>
         {
+            // Duraklatma istendikten sonra gelen raporlar satırı yeniden "İndiriliyor" göstermesin
+            if (_isPausing) return;
+
             CurrentSpeedBytesPerSecond = dto.Speed.BytesPerSecond;
             ProgressPercentage = dto.ProgressPercentage;
             SpeedText = dto.Speed.FormatHumanReadable();
@@ -377,6 +381,7 @@ public partial class DownloadItemViewModel : ObservableObject
 
         // İşleyici iptali kendi içinde yakalayıp normal döner; gerçek sonuç kaydedilen durumdur
         await ReloadTaskAsync();
+        _isPausing = false;
         ShowTaskState();
 
         if (failure is null or OperationCanceledException)
@@ -397,6 +402,7 @@ public partial class DownloadItemViewModel : ObservableObject
         if (_activeRun is { IsCompleted: false } run)
         {
             // Durumu çalışan işleyici kaydeder; bitmesini beklemek, geç gelen kaydın sonraki işlemi ezmesini önler
+            ShowPausing();
             _downloadCts?.Cancel();
             await run;
             return;
@@ -409,6 +415,20 @@ public partial class DownloadItemViewModel : ObservableObject
             UpdateStatusState(DownloadStatus.Paused);
             StateChanged?.Invoke(this);
         }
+    }
+
+    /// <summary>
+    /// Süren disk yazımının bitmesi zaman alabilir; kullanıcı isteğinin alındığını hemen görsün.
+    /// İndirme gerçekten durana kadar <see cref="Status"/> değişmez, böylece kuyruk yerini başkasına vermez.
+    /// </summary>
+    private void ShowPausing()
+    {
+        _isPausing = true;
+        CanPause = false;
+        CurrentSpeedBytesPerSecond = 0;
+        SpeedText = "0 B/s";
+        EtaText = "";
+        StatusText = Strings.StatusPausing;
     }
 
     public void MarkAsPending()

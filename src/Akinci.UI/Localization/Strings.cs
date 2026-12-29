@@ -73,6 +73,7 @@ public static class Strings
     public static string StatusDownloading => T("İndiriliyor", "Downloading");
     public static string StatusCompleted => T("Tamamlandı", "Completed");
     public static string StatusPaused => T("Duraklatıldı", "Paused");
+    public static string StatusPausing => T("Duraklatılıyor…", "Pausing…");
     public static string StatusFailed => T("Hata Oluştu", "Failed");
     public static string StatusCanceled => T("İptal Edildi", "Canceled");
     public static string StatusError(string message) => T($"Hata: {message}", $"Error: {message}");

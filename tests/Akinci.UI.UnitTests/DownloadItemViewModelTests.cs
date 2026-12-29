@@ -110,6 +110,27 @@ public sealed class DownloadItemViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Pause_SlowToStop_ShowsPausingImmediately()
+    {
+        var item = CreateItem(await AddTaskAsync());
+        _source.UncancellableWrite = new TaskCompletionSource();
+        _ = item.StartDownloadAsync();
+
+        var pause = item.PauseAsync();
+
+        Assert.False(pause.IsCompleted);
+        Assert.Equal(Strings.StatusPausing, item.StatusText);
+        Assert.False(item.CanPause);
+
+        _source.UncancellableWrite.SetResult();
+        await pause;
+
+        Assert.Equal(DownloadStatus.Paused, item.Status);
+        Assert.Equal(Strings.StatusPaused, item.StatusText);
+        Assert.True(item.CanResume);
+    }
+
+    [Fact]
     public async Task DeleteFile_LeavesOtherFilesWithSamePrefix()
     {
         var item = CreateItem(await AddTaskAsync());
@@ -138,10 +159,16 @@ public sealed class DownloadItemViewModelTests : IDisposable
         public byte Fill { get; set; } = 0xAA;
         public bool Block { get; set; }
         public bool IsDead { get; set; }
+        public TaskCompletionSource? UncancellableWrite { get; set; }
 
         public async Task DownloadChunkAsync(DownloadUrl url, Chunk chunk, Func<long, ReadOnlyMemory<byte>, CancellationToken, Task> onDataReceived,
             DownloadCredentials? credentials = null, CancellationToken cancellationToken = default)
         {
+            if (UncancellableWrite != null)
+            {
+                await UncancellableWrite.Task;
+                cancellationToken.ThrowIfCancellationRequested();
+            }
             if (Block) await Task.Delay(Timeout.Infinite, cancellationToken);
             var data = new byte[chunk.RemainingBytes];
             Array.Fill(data, Fill);

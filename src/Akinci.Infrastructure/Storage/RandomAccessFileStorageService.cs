@@ -24,6 +24,8 @@ public sealed class RandomAccessFileStorageService : IFileStorageService, IDispo
                 Directory.CreateDirectory(directory);
             }
 
+            SparseFile.TryMark(path);
+
             return File.OpenHandle(
                 path,
                 FileMode.OpenOrCreate,
