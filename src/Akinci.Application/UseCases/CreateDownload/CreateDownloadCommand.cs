@@ -43,6 +43,8 @@ public sealed class CreateDownloadCommandHandler
                 ? metadata.SuggestedFileName
                 : downloadUrl.GetFileNameFromUrl();
 
+        fileName = SafeFileName.Sanitize(fileName);
+
         var initialDestinationPath = Path.Combine(command.DestinationDirectory, fileName);
         var destinationPath = EnsureUniqueFilePath(initialDestinationPath);
 
@@ -63,15 +65,14 @@ public sealed class CreateDownloadCommandHandler
             metadata.ContentLength,
             metadata.SupportsRangeRequests,
             command.Credentials);
+        task.SetRemoteVersion(metadata.ETag, metadata.LastModified);
 
         // 5. Parçaları hesapla ve ata
         task.InitializeChunks(command.RequestedConnections);
 
-        // 6. Boyut biliniyorsa diskte yer tahsis et (pre-allocation)
-        if (metadata.ContentLength is > 0)
-        {
-            await _fileStorage.PreAllocateAsync(destinationPath, metadata.ContentLength.Value, cancellationToken);
-        }
+        // 6. Diskte yer tahsis et (pre-allocation). Boyut bilinmese de boş dosya oluşturulur;
+        // böylece aynı adlı ikinci bir indirme aynı dosyaya yazmaz.
+        await _fileStorage.PreAllocateAsync(destinationPath, Math.Max(0, metadata.ContentLength ?? 0), cancellationToken);
 
         // 7. Durumu veritabanına kaydet
         await _repository.AddAsync(task, cancellationToken);

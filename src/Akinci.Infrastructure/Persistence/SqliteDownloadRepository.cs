@@ -87,7 +87,9 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
                         vt_undetected INTEGER,
                         vt_scan_url TEXT,
                         vt_custom_message TEXT,
-                        vt_reason INTEGER
+                        vt_reason INTEGER,
+                        etag TEXT,
+                        last_modified TEXT
                     );
 
                     CREATE TABLE IF NOT EXISTS chunks (
@@ -97,6 +99,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
                         start_offset INTEGER NOT NULL,
                         end_offset INTEGER NOT NULL,
                         current_offset INTEGER NOT NULL,
+                        resume_marker TEXT,
                         FOREIGN KEY (task_id) REFERENCES downloads(id) ON DELETE CASCADE
                     );
 
@@ -121,17 +124,11 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
                 // Kolonlar zaten mevcutsa SQLite hata fırlatır, yoksay
             }
 
-            // Ayrı komut: yukarıdaki toplu ALTER ilk kolonda hata verip durduğu için orada çalışmazdı
-            try
-            {
-                await using var alterReasonCmd = connection.CreateCommand();
-                alterReasonCmd.CommandText = "ALTER TABLE downloads ADD COLUMN vt_reason INTEGER;";
-                await alterReasonCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch
-            {
-                // Kolon zaten mevcut
-            }
+            // Her kolon ayrı eklenir: toplu komut, zaten var olan ilk kolonda durur ve kalanları atlardı
+            await AddColumnIfMissingAsync(connection, "downloads", "vt_reason", "INTEGER", cancellationToken).ConfigureAwait(false);
+            await AddColumnIfMissingAsync(connection, "downloads", "etag", "TEXT", cancellationToken).ConfigureAwait(false);
+            await AddColumnIfMissingAsync(connection, "downloads", "last_modified", "TEXT", cancellationToken).ConfigureAwait(false);
+            await AddColumnIfMissingAsync(connection, "chunks", "resume_marker", "TEXT", cancellationToken).ConfigureAwait(false);
 
             _initialized = true;
         }
@@ -139,6 +136,23 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
         {
             _initLock.Release();
         }
+    }
+
+    private static async Task AddColumnIfMissingAsync(
+        SqliteConnection connection, string table, string column, string type, CancellationToken cancellationToken)
+    {
+        await using var existsCmd = connection.CreateCommand();
+        existsCmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info($table) WHERE name = $column;";
+        existsCmd.Parameters.AddWithValue("$table", table);
+        existsCmd.Parameters.AddWithValue("$column", column);
+        if (Convert.ToInt64(await existsCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            return;
+        }
+
+        await using var alterCmd = connection.CreateCommand();
+        alterCmd.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {type};";
+        await alterCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task AddAsync(DownloadTask task, CancellationToken cancellationToken = default)
@@ -159,14 +173,14 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
                     sha256_hash, auth_type, auth_username, auth_password, auth_domain,
                     auth_use_default_credentials, session_cookies, session_referer, session_user_agent,
                     vt_is_scanned, vt_malicious, vt_suspicious,
-                    vt_harmless, vt_undetected, vt_scan_url, vt_custom_message, vt_reason
+                    vt_harmless, vt_undetected, vt_scan_url, vt_custom_message, vt_reason, etag, last_modified
                 ) VALUES (
                     $id, $url, $destination_file_path, $total_bytes, $supports_range, $status,
                     $created_at, $started_at, $paused_at, $completed_at, $failure_reason,
                     $sha256_hash, $auth_type, $auth_username, $auth_password, $auth_domain,
                     $auth_use_default_credentials, $session_cookies, $session_referer, $session_user_agent,
                     $vt_is_scanned, $vt_malicious, $vt_suspicious,
-                    $vt_harmless, $vt_undetected, $vt_scan_url, $vt_custom_message, $vt_reason
+                    $vt_harmless, $vt_undetected, $vt_scan_url, $vt_custom_message, $vt_reason, $etag, $last_modified
                 );
             ";
             BindTaskParameters(cmd, task);
@@ -179,8 +193,8 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
             await using var chunkCmd = connection.CreateCommand();
             chunkCmd.Transaction = transaction;
             chunkCmd.CommandText = @"
-                INSERT INTO chunks (id, task_id, chunk_index, start_offset, end_offset, current_offset)
-                VALUES ($id, $task_id, $chunk_index, $start_offset, $end_offset, $current_offset);
+                INSERT INTO chunks (id, task_id, chunk_index, start_offset, end_offset, current_offset, resume_marker)
+                VALUES ($id, $task_id, $chunk_index, $start_offset, $end_offset, $current_offset, $resume_marker);
             ";
             chunkCmd.Parameters.AddWithValue("$id", chunk.Id.ToString());
             chunkCmd.Parameters.AddWithValue("$task_id", task.Id.ToString());
@@ -188,6 +202,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
             chunkCmd.Parameters.AddWithValue("$start_offset", chunk.Range.Start);
             chunkCmd.Parameters.AddWithValue("$end_offset", chunk.Range.End);
             chunkCmd.Parameters.AddWithValue("$current_offset", chunk.CurrentOffset);
+            chunkCmd.Parameters.AddWithValue("$resume_marker", (object?)chunk.ResumeMarker ?? DBNull.Value);
 
             await chunkCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -232,11 +247,30 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
                     vt_undetected = $vt_undetected,
                     vt_scan_url = $vt_scan_url,
                     vt_custom_message = $vt_custom_message,
-                    vt_reason = $vt_reason
+                    vt_reason = $vt_reason,
+                    etag = $etag,
+                    last_modified = $last_modified
                 WHERE id = $id;
             ";
             BindTaskParameters(cmd, task);
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // Baştan başlatılan görevin eski parçaları silinir; yoksa yenileriyle birlikte geri yüklenirler
+        await using (var deleteCmd = connection.CreateCommand())
+        {
+            deleteCmd.Transaction = transaction;
+            var keep = new List<string>();
+            foreach (var chunk in task.Chunks)
+            {
+                var name = $"$keep{keep.Count}";
+                keep.Add(name);
+                deleteCmd.Parameters.AddWithValue(name, chunk.Id.ToString());
+            }
+
+            deleteCmd.CommandText = $"DELETE FROM chunks WHERE task_id = $task_id AND id NOT IN ({string.Join(", ", keep)});";
+            deleteCmd.Parameters.AddWithValue("$task_id", task.Id.ToString());
+            await deleteCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         // Chunk ofsetlerini ve dinamik olarak eklenen/bölünen parçaları güncelle (Work Stealing uyumluluğu)
@@ -245,12 +279,13 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
             await using var chunkCmd = connection.CreateCommand();
             chunkCmd.Transaction = transaction;
             chunkCmd.CommandText = @"
-                INSERT INTO chunks (id, task_id, chunk_index, start_offset, end_offset, current_offset)
-                VALUES ($id, $task_id, $chunk_index, $start_offset, $end_offset, $current_offset)
+                INSERT INTO chunks (id, task_id, chunk_index, start_offset, end_offset, current_offset, resume_marker)
+                VALUES ($id, $task_id, $chunk_index, $start_offset, $end_offset, $current_offset, $resume_marker)
                 ON CONFLICT(id) DO UPDATE SET
                     start_offset = excluded.start_offset,
                     end_offset = excluded.end_offset,
-                    current_offset = excluded.current_offset;
+                    current_offset = excluded.current_offset,
+                    resume_marker = excluded.resume_marker;
             ";
             chunkCmd.Parameters.AddWithValue("$id", chunk.Id.ToString());
             chunkCmd.Parameters.AddWithValue("$task_id", task.Id.ToString());
@@ -258,6 +293,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
             chunkCmd.Parameters.AddWithValue("$start_offset", chunk.Range.Start);
             chunkCmd.Parameters.AddWithValue("$end_offset", chunk.Range.End);
             chunkCmd.Parameters.AddWithValue("$current_offset", chunk.CurrentOffset);
+            chunkCmd.Parameters.AddWithValue("$resume_marker", (object?)chunk.ResumeMarker ?? DBNull.Value);
 
             await chunkCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -322,9 +358,11 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
                 var startOffset = chunkReader.GetInt64(chunkReader.GetOrdinal("start_offset"));
                 var endOffset = chunkReader.GetInt64(chunkReader.GetOrdinal("end_offset"));
                 var currentOffset = chunkReader.GetInt64(chunkReader.GetOrdinal("current_offset"));
+                var markerOrdinal = chunkReader.GetOrdinal("resume_marker");
+                var resumeMarker = chunkReader.IsDBNull(markerOrdinal) ? null : chunkReader.GetString(markerOrdinal);
 
                 var range = new ByteRange(startOffset, endOffset);
-                chunks.Add(new Chunk(chunkId, id, chunkIndex, range, currentOffset));
+                chunks.Add(new Chunk(chunkId, id, chunkIndex, range, currentOffset, resumeMarker));
             }
         }
 
@@ -367,9 +405,11 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
                 var startOffset = chunkReader.GetInt64(chunkReader.GetOrdinal("start_offset"));
                 var endOffset = chunkReader.GetInt64(chunkReader.GetOrdinal("end_offset"));
                 var currentOffset = chunkReader.GetInt64(chunkReader.GetOrdinal("current_offset"));
+                var markerOrdinal = chunkReader.GetOrdinal("resume_marker");
+                var resumeMarker = chunkReader.IsDBNull(markerOrdinal) ? null : chunkReader.GetString(markerOrdinal);
 
                 var range = new ByteRange(startOffset, endOffset);
-                chunks.Add(new Chunk(chunkId, task.Id, chunkIndex, range, currentOffset));
+                chunks.Add(new Chunk(chunkId, task.Id, chunkIndex, range, currentOffset, resumeMarker));
             }
 
             task.LoadChunks(chunks);
@@ -406,6 +446,9 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
         cmd.Parameters.AddWithValue("$completed_at", (object?)task.CompletedAt?.ToString("O") ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$failure_reason", (object?)task.FailureReason ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$sha256_hash", (object?)task.Sha256Hash ?? DBNull.Value);
+
+        cmd.Parameters.AddWithValue("$etag", (object?)task.ETag ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$last_modified", (object?)task.LastModified?.ToString("O") ?? DBNull.Value);
 
         // Kimlik bilgileri
         if (task.Credentials != null)
@@ -507,6 +550,14 @@ public sealed class SqliteDownloadRepository : IDownloadRepository, IAsyncDispos
         }
 
         var task = new DownloadTask(id, url, destPath, totalBytes, supportsRange, status, creds);
+
+        var etagOrdinal = reader.GetOrdinal("etag");
+        var lastModifiedOrdinal = reader.GetOrdinal("last_modified");
+        task.SetRemoteVersion(
+            reader.IsDBNull(etagOrdinal) ? null : reader.GetString(etagOrdinal),
+            reader.IsDBNull(lastModifiedOrdinal)
+                ? null
+                : DateTimeOffset.Parse(reader.GetString(lastModifiedOrdinal), System.Globalization.CultureInfo.InvariantCulture));
 
         if (!reader.IsDBNull(reader.GetOrdinal("failure_reason")))
         {

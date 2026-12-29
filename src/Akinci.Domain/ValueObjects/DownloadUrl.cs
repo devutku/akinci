@@ -56,8 +56,8 @@ public sealed record DownloadUrl
 
     public string GetFileNameFromUrl()
     {
-        var path = Uri.AbsolutePath;
-        var fileName = Path.GetFileName(path);
+        // Yalnızca son bölümün yüzde kodlaması çözülür (ör. T%C3%BCrk%C3%A7e.pdf → Türkçe.pdf)
+        var fileName = Uri.UnescapeDataString(Path.GetFileName(Uri.AbsolutePath));
         if (string.IsNullOrWhiteSpace(fileName))
         {
             return IsHls ? "stream_recording.ts" : "download.bin";

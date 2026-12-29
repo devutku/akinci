@@ -20,6 +20,23 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 ### 🐛 Düzeltilenler (Fixed)
 - Yeni indirme penceresinden eklenen bir bağlantı eklenemediğinde (ör. hedef sürücüde yetersiz disk alanı) artık bir hata bildirimi gösterilir ve listedeki diğer bağlantılar eklenmeye devam eder. Önceden hata yakalanmıyordu.
 
+### 🛡️ Güvenlik (Security)
+- **İndirme Klasörünün Dışına Yazma Engellendi:** Sunucunun gönderdiği dosya adındaki `../`, tam yol, ayrılmış Windows adları ve uzantıyı gizleyen karakterler temizlenir.
+- **Yerel Bağlantı Noktası Yalnızca Akıncı Eklentisini Kabul Eder:** Önceden kurulu herhangi bir eklenti indirme ekleyebiliyordu.
+
+### 🐛 Düzeltilenler (Fixed)
+- **"Yeniden Başlat" Dosyayı Siliyordu:** Tamamlanmış bir indirme yeniden başlatıldığında dosya siliniyor ama yeniden inmiyordu. Artık gerçekten yeniden iner; bağlantı çalışmıyorsa mevcut dosya korunur.
+- **"Dosyayı ve Listeyi Sil" Başka Dosyaları da Siliyordu:** Adı indirilen dosyanın adıyla başlayan dosyalara (ör. `arsiv.zip.notlar.txt`) artık dokunulmaz.
+- **Hatalı Bağlantı Uygulamayı Kapatıyordu:** 404 veren veya ulaşılamayan bir bağlantı eklendiğinde bildirim gösterilir.
+- **Tarayıcı Eklentisi (1.1.1):** Tarayıcının indirmesi ancak Akıncı kabul ettikten sonra iptal edilir. Akıncı kapalıysa dosyayı tarayıcı indirir.
+- **Sunucuda Değişen Dosya:** Devam ettirilen indirmenin dosyası sunucuda değişmişse eski ve yeni içerik karışmaz, indirme baştan başlar.
+- **Takılan Bağlantı:** Sunucu 30 saniye veri göndermezse yeniden bağlanılır. Deneme hakkı, indirme ilerledikçe yenilenir.
+- **Parçalı İndirmeyi Desteklemeyen Sunucular:** Bağlantı koptuğunda indirme hatayla bitmez, baştan başlar.
+- **HLS:** Duraklatıp devam edince bölümler tekrarlanmaz; AES-128 şifreli, fMP4 ve bayt aralıklı yayınlar desteklenir; `#EXTINF` ile adres arasında etiket bulunan listeler iner. DRM'li yayınlar bozuk dosya yerine açık bir hata verir.
+- **Tamamlandı Bildirimi:** Yeni eklenen indirmeler bitince de gösterilir. CLI da artık sonucu, SHA-256 değerini ve tarama sonucunu yazdırır.
+- **Türkçe Dosya Adları:** Bağlantıdaki `%C3%BC` gibi kodlar çözülür.
+- Boyutu bilinmeyen, aynı adlı iki indirme artık aynı dosyaya yazmaz.
+
 ### 📌 Bilinen Sınırlamalar
 - Daha seyrek indirme hataları (ör. bağlantının yarıda kopması, dosya sistemi hataları) İngilizce arayüzde hâlâ Türkçe, sistemden gelenler ise sistemin dilinde görünür. Hata nedeni veritabanına (`failure_reason`) Türkçe kaydedilmeye devam eder; bu alan arayüzde gösterilmez.
 - Tarayıcı eklentisi, kurulum programı ve komut satırı (CLI) henüz yalnızca Türkçe.

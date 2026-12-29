@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Akinci.Application.DTOs;
 using Akinci.Application.Ports;
 using Akinci.Application.UseCases.PauseDownload;
+using Akinci.Application.UseCases.RestartDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.StartDownload;
 using Akinci.Domain.Entities;
@@ -25,9 +26,15 @@ public partial class DownloadItemViewModel : ObservableObject
     private readonly IDownloadRepository _repository;
     private readonly INotificationService? _notificationService;
     private readonly IFileStorageService? _fileStorage;
+    private readonly RestartDownloadCommandHandler _restartHandler;
     private CancellationTokenSource? _downloadCts;
+    private Task? _activeRun;
 
-    public DownloadTask Task { get; }
+    /// <summary>
+    /// Görevin son bilinen hâli. İndirme işleyicileri depodan yüklenen kendi kopyalarıyla çalıştığı için
+    /// her çalıştırmadan sonra <see cref="ReloadTaskAsync"/> ile tazelenir.
+    /// </summary>
+    public DownloadTask Task { get; private set; }
     public Guid Id => Task.Id;
     public string Url => Task.Url.Value;
     public string DestinationFilePath => Task.DestinationFilePath;
@@ -124,6 +131,7 @@ public partial class DownloadItemViewModel : ObservableObject
         PauseDownloadCommandHandler pauseHandler,
         ResumeDownloadCommandHandler resumeHandler,
         IDownloadRepository repository,
+        RestartDownloadCommandHandler restartHandler,
         INotificationService? notificationService = null,
         IFileStorageService? fileStorage = null)
     {
@@ -132,6 +140,7 @@ public partial class DownloadItemViewModel : ObservableObject
         _pauseHandler = pauseHandler;
         _resumeHandler = resumeHandler;
         _repository = repository;
+        _restartHandler = restartHandler;
         _notificationService = notificationService;
         _fileStorage = fileStorage;
 
@@ -139,11 +148,7 @@ public partial class DownloadItemViewModel : ObservableObject
         _progressPercentage = task.ProgressPercentage;
         _securityVerdict = task.SecurityVerdict;
 
-        // Chunk'ları ekle
-        foreach (var chunk in task.Chunks)
-        {
-            Chunks.Add(new ChunkViewModel(chunk.Index, chunk.Range.Start, chunk.Range.End, chunk.CurrentOffset));
-        }
+        RebuildChunks();
 
         UpdateStatusState(task.Status);
         UpdateProgressMetrics(task.DownloadedBytes, task.TotalBytes, 0);
@@ -311,100 +316,99 @@ public partial class DownloadItemViewModel : ObservableObject
         }
     }
 
-    public async Task StartDownloadAsync()
+    private void RebuildChunks()
     {
-        var runCts = new CancellationTokenSource();
-        _downloadCts = runCts;
+        Chunks.Clear();
+        foreach (var chunk in Task.Chunks)
+        {
+            Chunks.Add(new ChunkViewModel(chunk.Index, chunk.Range.Start, chunk.Range.End, chunk.CurrentOffset));
+        }
+    }
+
+    private async Task ReloadTaskAsync()
+    {
+        Task = await _repository.GetByIdAsync(Id) ?? Task;
+        OnPropertyChanged(nameof(HasSha256));
+    }
+
+    /// <summary>Kaydedilmiş görevi arayüze yansıtır.</summary>
+    private void ShowTaskState()
+    {
+        RebuildChunks();
+        ProgressPercentage = Task.ProgressPercentage;
+        UpdateStatusState(Task.Status);
+        UpdateProgressMetrics(Task.DownloadedBytes, Task.TotalBytes, 0);
+        UpdateSecurityDisplay(Task.SecurityVerdict);
+    }
+
+    public Task StartDownloadAsync() =>
+        RunAsync((progress, token) => _startHandler.HandleAsync(new StartDownloadCommand(Id, progress), token));
+
+    [RelayCommand]
+    public Task ResumeAsync() =>
+        RunAsync((progress, token) => _resumeHandler.HandleAsync(new ResumeDownloadCommand(Id, progress), token));
+
+    private Task RunAsync(Func<IProgress<DownloadProgressDto>, CancellationToken, Task> download)
+    {
+        // Aynı indirme iki kez çalışırsa iki işleyici aynı dosyaya ve kayda yazar
+        if (_activeRun is { IsCompleted: false })
+        {
+            return _activeRun;
+        }
+
+        _downloadCts = new CancellationTokenSource();
+        return _activeRun = RunCoreAsync(download, _downloadCts.Token);
+    }
+
+    private async Task RunCoreAsync(Func<IProgress<DownloadProgressDto>, CancellationToken, Task> download, CancellationToken token)
+    {
         UpdateStatusState(DownloadStatus.Downloading);
         StateChanged?.Invoke(this);
 
-        var progress = new Progress<DownloadProgressDto>(UpdateFromProgress);
+        Exception? failure = null;
         try
         {
-            await _startHandler.HandleAsync(new StartDownloadCommand(Task.Id, progress), runCts.Token);
-            if (MarkPausedIfCanceled(runCts))
-            {
-                return;
-            }
-            UpdateStatusState(Task.Status);
-            UpdateSecurityDisplay(Task.SecurityVerdict);
-            OnDownloadFinished(true);
-        }
-        catch (OperationCanceledException)
-        {
-            UpdateStatusState(DownloadStatus.Paused);
-            StateChanged?.Invoke(this);
+            await download(new Progress<DownloadProgressDto>(UpdateFromProgress), token);
         }
         catch (Exception ex)
         {
+            failure = ex;
+        }
+
+        // İşleyici iptali kendi içinde yakalayıp normal döner; gerçek sonuç kaydedilen durumdur
+        await ReloadTaskAsync();
+        ShowTaskState();
+
+        if (failure is null or OperationCanceledException)
+        {
+            OnDownloadFinished(true);
+        }
+        else
+        {
             UpdateStatusState(DownloadStatus.Failed);
-            StatusText = Strings.StatusError(DownloadErrorText.Format(ex));
-            OnDownloadFinished(false, ex);
+            StatusText = Strings.StatusError(DownloadErrorText.Format(failure));
+            OnDownloadFinished(false, failure);
         }
     }
 
     [RelayCommand]
     public async Task PauseAsync()
     {
-        if (_downloadCts != null)
+        if (_activeRun is { IsCompleted: false } run)
         {
-            _downloadCts.Cancel();
+            // Durumu çalışan işleyici kaydeder; bitmesini beklemek, geç gelen kaydın sonraki işlemi ezmesini önler
+            _downloadCts?.Cancel();
+            await run;
+            return;
         }
-        await _pauseHandler.HandleAsync(new PauseDownloadCommand(Task.Id));
-        UpdateStatusState(DownloadStatus.Paused);
-        StateChanged?.Invoke(this);
-    }
 
-    [RelayCommand]
-    public async Task ResumeAsync()
-    {
-        var runCts = new CancellationTokenSource();
-        _downloadCts = runCts;
-        UpdateStatusState(DownloadStatus.Downloading);
-        StateChanged?.Invoke(this);
-
-        var progress = new Progress<DownloadProgressDto>(UpdateFromProgress);
-        try
+        if (Status is DownloadStatus.Downloading or DownloadStatus.Pending)
         {
-            await _resumeHandler.HandleAsync(new ResumeDownloadCommand(Task.Id, progress), runCts.Token);
-            if (MarkPausedIfCanceled(runCts))
-            {
-                return;
-            }
-            UpdateStatusState(Task.Status);
-            UpdateSecurityDisplay(Task.SecurityVerdict);
-            OnDownloadFinished(true);
-        }
-        catch (OperationCanceledException)
-        {
+            await _pauseHandler.HandleAsync(new PauseDownloadCommand(Id));
+            await ReloadTaskAsync();
             UpdateStatusState(DownloadStatus.Paused);
             StateChanged?.Invoke(this);
         }
-        catch (Exception ex)
-        {
-            UpdateStatusState(DownloadStatus.Failed);
-            StatusText = Strings.StatusError(DownloadErrorText.Format(ex));
-            OnDownloadFinished(false, ex);
-        }
-    }
-
-    /// <summary>
-    /// İndirme işleyicileri iptali kendi içinde yakalayıp (görevi duraklatıp) normal döner.
-    /// Bu durumda bu görünüm modelindeki <see cref="Task"/> nesnesi güncel değildir (ör. hâlâ "Bekliyor");
-    /// ona bakılırsa kuyruk görevi hemen yeniden başlatır. Bu çalıştırmanın iptal kaynağı iptal edilmişse
-    /// görev duraklatılmış sayılır. Paylaşılan <c>_downloadCts</c> alanına bakılmaz: "Yeniden Başlat" veya
-    /// hızlı duraklat/devam sonrasında o alan yeni, iptal edilmemiş bir kaynağı gösterir.
-    /// </summary>
-    private bool MarkPausedIfCanceled(CancellationTokenSource runCts)
-    {
-        if (!runCts.IsCancellationRequested)
-        {
-            return false;
-        }
-
-        UpdateStatusState(DownloadStatus.Paused);
-        StateChanged?.Invoke(this);
-        return true;
     }
 
     public void MarkAsPending()
@@ -419,30 +423,24 @@ public partial class DownloadItemViewModel : ObservableObject
     [RelayCommand]
     public async Task RestartAsync()
     {
-        if (CanPause)
-        {
-            await PauseAsync();
-        }
+        await PauseAsync();
 
         try
         {
-            _fileStorage?.DeleteFile(DestinationFilePath);
-            if (File.Exists(DestinationFilePath))
-            {
-                File.Delete(DestinationFilePath);
-            }
+            Task = await _restartHandler.HandleAsync(new RestartDownloadCommand(Id));
         }
-        catch { }
-
-        Task.InitializeChunks(Math.Max(1, Task.Chunks.Count));
-        Chunks.Clear();
-        foreach (var chunk in Task.Chunks)
+        catch (Exception ex)
         {
-            Chunks.Add(new ChunkViewModel(chunk.Index, chunk.Range.Start, chunk.Range.End, chunk.CurrentOffset));
+            // Dosyaya dokunulmadı; indirme önceki durumunda kalır
+            _notificationService?.ShowNotification(
+                Strings.DownloadErrorTitle,
+                $"{FileName}: {DownloadErrorText.Format(ex)}",
+                NotificationType.Error);
+            return;
         }
 
-        await _repository.UpdateAsync(Task);
-        UpdateStatusState(DownloadStatus.Downloading);
+        OnPropertyChanged(nameof(HasSha256));
+        ShowTaskState();
         _ = StartDownloadAsync();
     }
 
@@ -582,31 +580,16 @@ public partial class DownloadItemViewModel : ObservableObject
             }
         }
 
-        if (CanPause)
-        {
-            await PauseAsync();
-        }
+        await PauseAsync();
 
         if (option == Views.DeleteDownloadOption.DeleteFileAndList)
         {
             try
             {
-                if (File.Exists(DestinationFilePath))
-                {
-                    File.Delete(DestinationFilePath);
-                }
-
-                var dir = Path.GetDirectoryName(DestinationFilePath);
-                var fn = Path.GetFileName(DestinationFilePath);
-                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-                {
-                    foreach (var f in Directory.GetFiles(dir, fn + ".*"))
-                    {
-                        try { File.Delete(f); } catch { }
-                    }
-                }
+                // Yalnızca indirilen dosyanın kendisi: adı onunla başlayan diğer dosyalar kullanıcıya aittir
+                _fileStorage?.DeleteFile(DestinationFilePath);
             }
-            catch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Dosya meşgul veya kilitli olabilir
             }

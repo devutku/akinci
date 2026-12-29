@@ -157,6 +157,9 @@ try
     await startHandler.HandleAsync(startCommand, cts.Token);
     stopwatch.Stop();
 
+    // İşleyici depodan yüklediği kopyayla çalışır; sonucu göstermek için güncel kaydı al
+    task = await repository.GetByIdAsync(task.Id) ?? task;
+
     Console.WriteLine("\n");
     if (task.Status == DownloadStatus.Completed)
     {

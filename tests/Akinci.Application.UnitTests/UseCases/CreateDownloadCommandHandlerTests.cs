@@ -8,6 +8,8 @@ namespace Akinci.Application.UnitTests.UseCases;
 
 public class CreateDownloadCommandHandlerTests
 {
+    private static readonly string DownloadDir = Path.Combine(Path.GetTempPath(), "Downloads");
+
     private readonly InMemoryDownloadRepository _repository = new();
     private readonly FakeHttpMetadataService _metadataService = new();
     private readonly FakeFileStorageService _fileStorage = new();
@@ -25,14 +27,14 @@ public class CreateDownloadCommandHandlerTests
         var handler = new CreateDownloadCommandHandler(_metadataService, _repository, _fileStorage);
         var command = new CreateDownloadCommand(
             Url: "https://example.com/archive.zip",
-            DestinationDirectory: @"C:\Downloads",
+            DestinationDirectory: DownloadDir,
             RequestedConnections: 4);
 
         var task = await handler.HandleAsync(command);
 
         Assert.NotNull(task);
         Assert.Equal(DownloadStatus.Pending, task.Status);
-        Assert.Equal(@"C:\Downloads\archive.zip", task.DestinationFilePath);
+        Assert.Equal(Path.Combine(DownloadDir, "archive.zip"), task.DestinationFilePath);
         Assert.Equal(1000, task.TotalBytes);
         Assert.Equal(4, task.Chunks.Count);
 
@@ -57,13 +59,13 @@ public class CreateDownloadCommandHandlerTests
         var handler = new CreateDownloadCommandHandler(_metadataService, _repository, _fileStorage);
         var command = new CreateDownloadCommand(
             Url: "https://example.com/file",
-            DestinationDirectory: @"C:\Downloads",
+            DestinationDirectory: DownloadDir,
             RequestedConnections: 2,
             CustomFileName: "custom_name.iso");
 
         var task = await handler.HandleAsync(command);
 
-        Assert.Equal(@"C:\Downloads\custom_name.iso", task.DestinationFilePath);
+        Assert.Equal(Path.Combine(DownloadDir, "custom_name.iso"), task.DestinationFilePath);
     }
 
     [Fact]
@@ -79,7 +81,7 @@ public class CreateDownloadCommandHandlerTests
         var handler = new CreateDownloadCommandHandler(_metadataService, _repository, _fileStorage);
         var command = new CreateDownloadCommand(
             Url: "https://example.com/stream.mp4",
-            DestinationDirectory: @"C:\Downloads",
+            DestinationDirectory: DownloadDir,
             RequestedConnections: 8);
 
         var task = await handler.HandleAsync(command);
@@ -92,7 +94,7 @@ public class CreateDownloadCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WhenFileAlreadyExists_GeneratesUniqueNumberedFileName()
     {
-        _fileStorage.Files[@"C:\Downloads\document.pdf"] = new byte[100];
+        _fileStorage.Files[Path.Combine(DownloadDir, "document.pdf")] = new byte[100];
 
         _metadataService.MetadataToReturn = new FileMetadataDto(
             ContentLength: 500,
@@ -104,12 +106,12 @@ public class CreateDownloadCommandHandlerTests
         var handler = new CreateDownloadCommandHandler(_metadataService, _repository, _fileStorage);
         var command = new CreateDownloadCommand(
             Url: "https://example.com/document.pdf",
-            DestinationDirectory: @"C:\Downloads",
+            DestinationDirectory: DownloadDir,
             RequestedConnections: 2);
 
         var task = await handler.HandleAsync(command);
 
-        Assert.Equal(@"C:\Downloads\document (1).pdf", task.DestinationFilePath);
+        Assert.Equal(Path.Combine(DownloadDir, "document (1).pdf"), task.DestinationFilePath);
     }
 
     [Fact]
@@ -127,12 +129,40 @@ public class CreateDownloadCommandHandlerTests
         var handler = new CreateDownloadCommandHandler(_metadataService, _repository, _fileStorage);
         var command = new CreateDownloadCommand(
             Url: "https://example.com/large-file.bin",
-            DestinationDirectory: @"C:\Downloads",
+            DestinationDirectory: DownloadDir,
             RequestedConnections: 2);
 
         var ex = await Assert.ThrowsAsync<Akinci.Domain.Exceptions.InsufficientDiskSpaceException>(() => handler.HandleAsync(command));
         Assert.Contains("yetersiz disk alanı", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(2000, ex.RequiredBytes);
         Assert.Equal(500, ex.AvailableBytes);
+    }
+
+    [Theory]
+    [InlineData("../../escaped.exe", "escaped.exe")]
+    [InlineData(@"..\..\Startup\evil.exe", "evil.exe")]
+    [InlineData("/etc/cron.d/job", "job")]
+    [InlineData(@"C:\Windows\evil.dll", "evil.dll")]
+    [InlineData("..", "download.bin")]
+    public async Task HandleAsync_ServerSuppliedPath_StaysInsideDownloadDirectory(string serverName, string expected)
+    {
+        _metadataService.MetadataToReturn = new FileMetadataDto(100, true, serverName, null, null);
+        var handler = new CreateDownloadCommandHandler(_metadataService, _repository, _fileStorage);
+
+        var task = await handler.HandleAsync(new CreateDownloadCommand("https://example.com/x", DownloadDir));
+
+        Assert.Equal(Path.Combine(DownloadDir, expected), task.DestinationFilePath);
+    }
+
+    [Fact]
+    public async Task HandleAsync_UnknownSize_ReservesNameSoSecondDownloadGetsItsOwnFile()
+    {
+        _metadataService.MetadataToReturn = new FileMetadataDto(null, false, "index.ts", null, null);
+        var handler = new CreateDownloadCommandHandler(_metadataService, _repository, _fileStorage);
+
+        var first = await handler.HandleAsync(new CreateDownloadCommand("https://example.com/a", DownloadDir));
+        var second = await handler.HandleAsync(new CreateDownloadCommand("https://example.com/b", DownloadDir));
+
+        Assert.NotEqual(first.DestinationFilePath, second.DestinationFilePath);
     }
 }

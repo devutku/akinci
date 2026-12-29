@@ -120,6 +120,15 @@ public static class Strings
     public static string ErrorInsufficientDiskSpace(string required, string available) => T(
         $"Hedef sürücüde yetersiz disk alanı. Gerekli: {required}, Kullanılabilir: {available}.",
         $"Not enough disk space on the target drive. Needed: {required}, available: {available}.");
+    public static string ErrorHlsEncryption => T(
+        "Bu yayın desteklenmeyen bir yöntemle (DRM) şifrelenmiş, indirilemez.",
+        "This stream is encrypted with an unsupported method (DRM) and cannot be downloaded.");
+    public static string ErrorHlsNoSegments => T(
+        "Oynatma listesinde indirilecek video bölümü bulunamadı.",
+        "The playlist contains no video segments to download.");
+    public static string ErrorServerStalled => T(
+        "Sunucu veri göndermeyi kesti. Biraz sonra yeniden deneyin.",
+        "The server stopped sending data. Try again later.");
     public static string ErrorHtmlInsteadOfFile => T(
         "Sunucu doğrudan dosya yerine bir web sayfası (HTML) döndürdü. Yapıştırdığınız bağlantı doğrudan dosya indirme linki (Direct Download Link) değil, bir web sayfasıdır.",
         "The server returned a web page (HTML) instead of the file. The link you pasted is a web page, not a direct download link.");

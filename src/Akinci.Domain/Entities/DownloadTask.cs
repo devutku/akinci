@@ -54,6 +54,14 @@ public sealed class DownloadTask
 
     public DownloadCredentials? Credentials { get; private set; }
     public string? Sha256Hash { get; private set; }
+
+    /// <summary>
+    /// Sunucunun dosya sürümü için bildirdiği bilgiler. Devam ettirirken dosyanın sunucuda
+    /// değişip değişmediği bunlarla anlaşılır.
+    /// </summary>
+    public string? ETag { get; private set; }
+    public DateTimeOffset? LastModified { get; private set; }
+
     public SecurityVerdict? SecurityVerdict { get; private set; }
 
     public DownloadTask(
@@ -103,6 +111,50 @@ public sealed class DownloadTask
     public void SetCredentials(DownloadCredentials? credentials)
     {
         Credentials = credentials;
+    }
+
+    public void SetRemoteVersion(string? etag, DateTimeOffset? lastModified)
+    {
+        ETag = etag;
+        LastModified = lastModified;
+    }
+
+    /// <summary>
+    /// Sunucudaki dosyanın, bu görevin indirmeye başladığı dosyadan farklı olup olmadığını döner.
+    /// Bilgi yetersizse değişmemiş sayılır. Aynı dosyayı sunan aynalar farklı ETag üretebildiği için
+    /// değişiklik tarihi aynıysa ETag farkı dikkate alınmaz.
+    /// </summary>
+    public bool IsRemoteFileChanged(long? totalBytes, string? etag, DateTimeOffset? lastModified)
+    {
+        if (TotalBytes is > 0 && totalBytes is > 0 && TotalBytes != totalBytes)
+        {
+            return true;
+        }
+
+        if (LastModified.HasValue && lastModified.HasValue)
+        {
+            return LastModified.Value != lastModified.Value;
+        }
+
+        return !string.IsNullOrEmpty(ETag) && !string.IsNullOrEmpty(etag) && ETag != etag;
+    }
+
+    /// <summary>
+    /// Görevi, durumu ne olursa olsun, güncel sunucu bilgileriyle en baştan indirilecek hâle getirir.
+    /// </summary>
+    public void StartOver(long? totalBytes, bool supportsRangeRequests, string? etag, DateTimeOffset? lastModified, int connections)
+    {
+        TotalBytes = totalBytes;
+        SupportsRangeRequests = supportsRangeRequests;
+        SetRemoteVersion(etag, lastModified);
+        Sha256Hash = null;
+        SecurityVerdict = null;
+        FailureReason = null;
+        StartedAt = null;
+        PausedAt = null;
+        CompletedAt = null;
+        Status = DownloadStatus.Pending;
+        InitializeChunks(connections);
     }
 
     /// <summary>
