@@ -12,9 +12,9 @@ winget install devutku.Akinci
 
 1. Manifest'leri doğrulayın:
    ```powershell
-   winget validate --manifest packaging\winget\manifests\d\devutku\Akinci\1.1.1
+   winget validate --manifest packaging\winget\manifests\d\devutku\Akinci\1.2.0
    ```
-2. `microsoft/winget-pkgs` deposunu fork'layın, `manifests/d/devutku/Akinci/1.1.1/` klasörünü fork'a kopyalayın ve `microsoft/winget-pkgs`'e pull request açın.
+2. `microsoft/winget-pkgs` deposunu fork'layın, `manifests/d/devutku/Akinci/1.2.0/` klasörünü fork'a kopyalayın ve `microsoft/winget-pkgs`'e pull request açın.
 3. winget-pkgs'in otomatik doğrulaması kurulum programını sanal makinede kurup kaldırır; bir moderatör onaylayınca paket yayına girer.
 
 ## Yeni sürüm
