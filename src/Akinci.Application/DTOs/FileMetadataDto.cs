@@ -8,4 +8,5 @@ public sealed record FileMetadataDto(
     bool SupportsRangeRequests,
     string? SuggestedFileName,
     string? ETag,
-    string? ContentType);
+    string? ContentType,
+    DateTimeOffset? LastModified = null);

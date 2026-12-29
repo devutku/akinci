@@ -17,21 +17,8 @@ public sealed class HlsMetadataService : IHttpMetadataService
     {
         using var client = HttpHandlerFactory.CreateClient(credentials);
 
-        string playlistContent;
-        try
-        {
-            playlistContent = await client.GetStringAsync(url.Uri, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            // Oynatma listesi çekilemezse temel fallback bilgisi dön
-            return new FileMetadataDto(
-                ContentLength: null,
-                SupportsRangeRequests: false,
-                SuggestedFileName: url.GetFileNameFromUrl(),
-                ETag: null,
-                ContentType: "video/mp2t");
-        }
+        // Liste alınamıyorsa hata çağırana iletilir: var olmayan bir yayın için görev açılmaz, "Yeniden Başlat" mevcut dosyayı silmez
+        string playlistContent = await client.GetStringAsync(url.Uri, cancellationToken).ConfigureAwait(false);
 
         var playlist = HlsPlaylistParser.Parse(playlistContent, url.Uri);
 

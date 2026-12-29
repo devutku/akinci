@@ -16,6 +16,14 @@ public sealed class Chunk
     private bool _isStreamCompleted;
 
     /// <summary>
+    /// Bayt ofsetiyle devam ettirilemeyen kaynakların (ör. HLS segmentleri) kaldığı yeri bulmak için
+    /// yazdığı, yalnızca ilgili indiricinin anladığı işaret.
+    /// </summary>
+    public string? ResumeMarker { get; private set; }
+
+    public void SetResumeMarker(string? marker) => ResumeMarker = marker;
+
+    /// <summary>
     /// Parçanın indirilip indirilmediğini belirtir.
     /// CurrentOffset, Range.End değerini 1 bayt geçtiğinde veya akış sonlandığında tüm baytlar alınmış demektir.
     /// </summary>
@@ -59,7 +67,7 @@ public sealed class Chunk
     /// <summary>
     /// Veritabanından veya kalıcı durumdan yeniden yüklerken kullanılan kurucu metot.
     /// </summary>
-    public Chunk(Guid id, Guid downloadTaskId, int index, ByteRange range, long currentOffset)
+    public Chunk(Guid id, Guid downloadTaskId, int index, ByteRange range, long currentOffset, string? resumeMarker = null)
     {
         Id = id;
         DownloadTaskId = downloadTaskId;
@@ -73,6 +81,7 @@ public sealed class Chunk
         }
 
         CurrentOffset = currentOffset;
+        ResumeMarker = resumeMarker;
     }
 
     /// <summary>
@@ -120,6 +129,8 @@ public sealed class Chunk
     public void Reset()
     {
         CurrentOffset = Range.Start;
+        ResumeMarker = null;
+        _isStreamCompleted = false;
     }
 
     /// <summary>

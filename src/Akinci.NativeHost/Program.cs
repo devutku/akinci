@@ -43,12 +43,15 @@ public static class Program
                 string jsonMessage = Encoding.UTF8.GetString(messageBytes);
 
                 // 3. Yerel Akıncı IPC servisine POST at
-                bool success = await ForwardToAkinciAsync(jsonMessage);
+                var result = await ForwardToAkinciAsync(jsonMessage);
 
                 // 4. Yanıtı tarayıcıya geri gönder
-                var responseJson = success
-                    ? "{\"status\":\"success\",\"message\":\"İndirme Akıncı'ya aktarıldı.\"}"
-                    : "{\"status\":\"error\",\"message\":\"Akıncı masaüstü uygulamasına ulaşılamadı. Uygulamanın açık olduğundan emin olun.\"}";
+                var responseJson = result switch
+                {
+                    ForwardResult.Accepted => "{\"status\":\"success\",\"message\":\"İndirme Akıncı'ya aktarıldı.\"}",
+                    ForwardResult.Rejected => "{\"status\":\"rejected\",\"message\":\"Akıncı bu bağlantıyı indiremedi.\"}",
+                    _ => "{\"status\":\"error\",\"message\":\"Akıncı masaüstü uygulamasına ulaşılamadı. Uygulamanın açık olduğundan emin olun.\"}"
+                };
 
                 byte[] responseBytes = Encoding.UTF8.GetBytes(responseJson);
                 writer.Write(responseBytes.Length);
@@ -66,11 +69,21 @@ public static class Program
         }
     }
 
-    private static async Task<bool> ForwardToAkinciAsync(string jsonPayload)
+    private enum ForwardResult
+    {
+        Accepted,
+        /// <summary>Akıncı yanıt verdi ama indirmeyi kabul etmedi (ör. bağlantı 404 döndü).</summary>
+        Rejected,
+        Unreachable
+    }
+
+    private static async Task<ForwardResult> ForwardToAkinciAsync(string jsonPayload)
     {
         try
         {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+            // Akıncı yanıt vermeden önce indirme sunucusunu sorgular. Erken vazgeçmek, Akıncı'nın eklediği
+            // indirmeyi başarısız saydırır ve dosya iki kez iner. Uygulama kapalıysa bağlantı zaten hemen reddedilir.
+            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(4) };
 
             var tokenPath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -88,11 +101,11 @@ public static class Program
 
             using var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
             var response = await client.PostAsync(IpcEndpoint, content);
-            return response.IsSuccessStatusCode;
+            return response.IsSuccessStatusCode ? ForwardResult.Accepted : ForwardResult.Rejected;
         }
         catch
         {
-            return false;
+            return ForwardResult.Unreachable;
         }
     }
 }

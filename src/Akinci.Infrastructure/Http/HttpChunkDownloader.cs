@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Net;
 using System.Net.Http.Headers;
+using Akinci.Application.Exceptions;
 using Akinci.Application.Ports;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Exceptions;
@@ -16,11 +17,15 @@ namespace Akinci.Infrastructure.Http;
 public sealed class HttpChunkDownloader : IChunkDownloader
 {
     private const int BufferSize = 128 * 1024; // 128 KB yüksek verimli aktarım tamponu
+    private static readonly TimeSpan DefaultStallTimeout = TimeSpan.FromSeconds(30);
     private readonly int _maxRetries;
+    private readonly TimeSpan _stallTimeout;
 
-    public HttpChunkDownloader(int maxRetries = 5)
+    /// <param name="stallTimeout">Sunucu bu süre boyunca hiç veri göndermezse bağlantı kopmuş sayılır ve yeniden bağlanılır.</param>
+    public HttpChunkDownloader(int maxRetries = 5, TimeSpan? stallTimeout = null)
     {
         _maxRetries = maxRetries;
+        _stallTimeout = stallTimeout ?? DefaultStallTimeout;
     }
 
     public async Task DownloadChunkAsync(
@@ -43,6 +48,10 @@ public sealed class HttpChunkDownloader : IChunkDownloader
 
                 using var client = HttpHandlerFactory.CreateClient(credentials);
 
+                // Süre her başarılı okumada yenilenir; toplam indirme süresini sınırlamaz
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                using var stall = new StallGuard(_stallTimeout, cancellationToken);
+
                 long startOffset = chunk.CurrentOffset;
                 long endOffset = chunk.Range.End;
                 bool isUnbounded = endOffset >= long.MaxValue - 2;
@@ -57,25 +66,29 @@ public sealed class HttpChunkDownloader : IChunkDownloader
                     request.Headers.Range = new RangeHeaderValue(startOffset, null);
                 }
 
-                using var response = await client.SendAsync(
+                using var response = await stall.RunAsync(token => client.SendAsync(
                     request,
                     HttpCompletionOption.ResponseHeadersRead,
-                    cancellationToken).ConfigureAwait(false);
+                    token)).ConfigureAwait(false);
 
                 if (response.StatusCode is not (HttpStatusCode.PartialContent or HttpStatusCode.OK))
                 {
-                    throw new HttpRequestException(
-                        $"Chunk #{chunk.Index} indirilemedi. Sunucu HTTP {(int)response.StatusCode} ({response.ReasonPhrase}) döndü.",
-                        null,
-                        response.StatusCode);
+                    throw new ServerErrorStatusException(chunk.Index, response.StatusCode, response.ReasonPhrase);
                 }
 
                 // Range Güvenlik Kontrolü: Ofset > 0 iken sunucu 200 OK (tüm dosya) dönerse veri bozulmasını engelle
                 if (startOffset > 0 && response.StatusCode == HttpStatusCode.OK)
                 {
-                    throw new InvalidOperationException(
-                        $"Sunucu kısmi içerik (HTTP 206 Partial Content) yerine dosyanın tamamını (HTTP 200 OK) döndürdü. " +
-                        $"Chunk #{chunk.Index} (Ofset: {startOffset}) için dosya bozulmasını önlemek amacıyla indirme durduruldu.");
+                    // Parça dosyanın tamamıysa sunucu yalnızca baştan verebiliyordur: gelen yanıtı en baştan yaz
+                    bool coversWholeFile = chunk.Range.Start == 0 &&
+                        (isUnbounded || response.Content.Headers.ContentLength == chunk.Range.TotalBytes);
+                    if (!coversWholeFile)
+                    {
+                        throw new RangeNotHonoredException(chunk.Index, startOffset);
+                    }
+
+                    chunk.Reset();
+                    startOffset = 0;
                 }
 
                 // Web sayfası (HTML) koruması: Arşiv/Binary dosyası beklenirken HTML gelmesi durumu
@@ -87,8 +100,7 @@ public sealed class HttpChunkDownloader : IChunkDownloader
                         fn.EndsWith(".iso") || fn.EndsWith(".exe") || fn.EndsWith(".bin") ||
                         fn.EndsWith(".tar") || fn.EndsWith(".gz") || fn.EndsWith(".mp4"))
                     {
-                        throw new InvalidOperationException(
-                            "Sunucu doğrudan dosya yerine bir web sayfası (HTML) döndürdü. Yapıştırdığınız bağlantı doğrudan dosya indirme linki (Direct Download Link) değil, bir web sayfasıdır.");
+                        throw new HtmlInsteadOfFileException();
                     }
                 }
 
@@ -105,7 +117,7 @@ public sealed class HttpChunkDownloader : IChunkDownloader
                         while (true)
                         {
                             cancellationToken.ThrowIfCancellationRequested();
-                            int bytesRead = await stream.ReadAsync(rentedBuffer.AsMemory(0, BufferSize), cancellationToken).ConfigureAwait(false);
+                            int bytesRead = await stall.RunAsync(token => stream.ReadAsync(rentedBuffer.AsMemory(0, BufferSize), token).AsTask()).ConfigureAwait(false);
                             if (bytesRead == 0)
                             {
                                 break;
@@ -114,7 +126,7 @@ public sealed class HttpChunkDownloader : IChunkDownloader
                             await onDataReceived(currentOffset, rentedBuffer.AsMemory(0, bytesRead), cancellationToken).ConfigureAwait(false);
                             currentOffset += bytesRead;
                         }
-                        chunk.CompleteStream(currentOffset - startOffset);
+                        chunk.CompleteStream(currentOffset - chunk.Range.Start);
                     }
                     else
                     {
@@ -129,7 +141,7 @@ public sealed class HttpChunkDownloader : IChunkDownloader
                             }
 
                             int maxRead = (int)Math.Min(BufferSize, remainingInChunk);
-                            int bytesRead = await stream.ReadAsync(rentedBuffer.AsMemory(0, maxRead), cancellationToken).ConfigureAwait(false);
+                            int bytesRead = await stall.RunAsync(token => stream.ReadAsync(rentedBuffer.AsMemory(0, maxRead), token).AsTask()).ConfigureAwait(false);
 
                             if (bytesRead == 0)
                             {
@@ -141,7 +153,7 @@ public sealed class HttpChunkDownloader : IChunkDownloader
                             currentOffset += bytesRead;
                         }
 
-                        if (chunk.CurrentOffset <= chunk.Range.End && response.StatusCode == HttpStatusCode.PartialContent)
+                        if (chunk.CurrentOffset <= chunk.Range.End)
                         {
                             throw new IOException(
                                 $"Chunk #{chunk.Index} bağlantısı erken kesildi. İndirilen: {chunk.DownloadedBytes}/{chunk.Range.TotalBytes}. Yeniden bağlanılıyor...");
@@ -155,6 +167,7 @@ public sealed class HttpChunkDownloader : IChunkDownloader
             },
             maxRetries: _maxRetries,
             initialDelay: TimeSpan.FromSeconds(1),
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            progress: () => chunk.CurrentOffset).ConfigureAwait(false);
     }
 }

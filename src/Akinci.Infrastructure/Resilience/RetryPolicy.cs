@@ -15,10 +15,25 @@ public static class RetryPolicy
         int maxRetries = 5,
         TimeSpan? initialDelay = null,
         Action<Exception, int, TimeSpan>? onRetry = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<long>? progress = null)
     {
         var delay = initialDelay ?? TimeSpan.FromSeconds(1);
         int attempt = 0;
+        long bestProgress = progress?.Invoke() ?? 0;
+
+        // Deneme hakkı, önceki en iyi noktanın ötesine geçildiyse yenilenir: uzun bir indirmede ara sıra
+        // yaşanan kopmalar birikip indirmeyi bitirmez, hiç ilerlemeyen bağlantı ise yine vazgeçer.
+        bool HasRetryLeft()
+        {
+            if (progress != null && progress() is var current && current > bestProgress)
+            {
+                bestProgress = current;
+                attempt = 1;
+            }
+
+            return attempt <= maxRetries;
+        }
 
         while (true)
         {
@@ -30,7 +45,7 @@ public static class RetryPolicy
                 await action(attempt).ConfigureAwait(false);
                 return;
             }
-            catch (Exception ex) when (IsTransientException(ex) && attempt <= maxRetries)
+            catch (Exception ex) when (IsTransientException(ex) && HasRetryLeft())
             {
                 // Exponential backoff + Jitter: baseDelay * 2^(attempt-1) + random(0-250ms)
                 double multiplier = Math.Pow(2, attempt - 1);

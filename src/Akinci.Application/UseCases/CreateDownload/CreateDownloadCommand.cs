@@ -43,6 +43,8 @@ public sealed class CreateDownloadCommandHandler
                 ? metadata.SuggestedFileName
                 : downloadUrl.GetFileNameFromUrl();
 
+        fileName = SafeFileName.Sanitize(fileName);
+
         var initialDestinationPath = Path.Combine(command.DestinationDirectory, fileName);
         var destinationPath = EnsureUniqueFilePath(initialDestinationPath);
 
@@ -52,8 +54,7 @@ public sealed class CreateDownloadCommandHandler
             var freeSpace = _fileStorage.GetAvailableFreeSpace(command.DestinationDirectory);
             if (freeSpace.HasValue && freeSpace.Value < metadata.ContentLength.Value)
             {
-                throw new DomainException(
-                    $"Hedef sürücüde yetersiz disk alanı. Gerekli: {FormatBytes(metadata.ContentLength.Value)}, Kullanılabilir: {FormatBytes(freeSpace.Value)}.");
+                throw new InsufficientDiskSpaceException(metadata.ContentLength.Value, freeSpace.Value);
             }
         }
 
@@ -64,15 +65,14 @@ public sealed class CreateDownloadCommandHandler
             metadata.ContentLength,
             metadata.SupportsRangeRequests,
             command.Credentials);
+        task.SetRemoteVersion(metadata.ETag, metadata.LastModified);
 
         // 5. Parçaları hesapla ve ata
         task.InitializeChunks(command.RequestedConnections);
 
-        // 6. Boyut biliniyorsa diskte yer tahsis et (pre-allocation)
-        if (metadata.ContentLength is > 0)
-        {
-            await _fileStorage.PreAllocateAsync(destinationPath, metadata.ContentLength.Value, cancellationToken);
-        }
+        // 6. Diskte yer tahsis et (pre-allocation). Boyut bilinmese de boş dosya oluşturulur;
+        // böylece aynı adlı ikinci bir indirme aynı dosyaya yazmaz.
+        await _fileStorage.PreAllocateAsync(destinationPath, Math.Max(0, metadata.ContentLength ?? 0), cancellationToken);
 
         // 7. Durumu veritabanına kaydet
         await _repository.AddAsync(task, cancellationToken);
@@ -100,18 +100,5 @@ public sealed class CreateDownloadCommandHandler
         } while (_fileStorage.FileExists(candidatePath));
 
         return candidatePath;
-    }
-
-    private static string FormatBytes(long bytes)
-    {
-        string[] suffixes = { "B", "KB", "MB", "GB", "TB" };
-        int i = 0;
-        double dbl = bytes;
-        while (dbl >= 1024 && i < suffixes.Length - 1)
-        {
-            dbl /= 1024;
-            i++;
-        }
-        return $"{dbl:0.##} {suffixes[i]}";
     }
 }

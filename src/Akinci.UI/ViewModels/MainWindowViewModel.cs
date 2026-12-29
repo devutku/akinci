@@ -3,6 +3,7 @@ using Akinci.Application.Ports;
 using Akinci.Application.UseCases.CreateDownload;
 using Akinci.Application.UseCases.PauseDownload;
 using Akinci.Application.UseCases.RecoverInterruptedDownloads;
+using Akinci.Application.UseCases.RestartDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.StartDownload;
 using Akinci.Domain.Entities;
@@ -21,6 +22,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly StartDownloadCommandHandler _startHandler;
     private readonly PauseDownloadCommandHandler _pauseHandler;
     private readonly ResumeDownloadCommandHandler _resumeHandler;
+    private readonly RestartDownloadCommandHandler _restartHandler;
     private readonly IDownloadRepository _repository;
     private readonly SettingsService _settingsService;
     private readonly INotificationService? _notificationService;
@@ -89,6 +91,7 @@ public partial class MainWindowViewModel : ObservableObject
         StartDownloadCommandHandler startHandler,
         PauseDownloadCommandHandler pauseHandler,
         ResumeDownloadCommandHandler resumeHandler,
+        RestartDownloadCommandHandler restartHandler,
         IDownloadRepository repository,
         SettingsService settingsService,
         RecoverInterruptedDownloadsCommandHandler recoverHandler,
@@ -100,6 +103,7 @@ public partial class MainWindowViewModel : ObservableObject
         _startHandler = startHandler;
         _pauseHandler = pauseHandler;
         _resumeHandler = resumeHandler;
+        _restartHandler = restartHandler;
         _repository = repository;
         _settingsService = settingsService;
         _notificationService = notificationService;
@@ -133,7 +137,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     private DownloadItemViewModel CreateItemViewModel(DownloadTask task)
     {
-        var itemVm = new DownloadItemViewModel(task, _startHandler, _pauseHandler, _resumeHandler, _repository, _notificationService, _fileStorage);
+        var itemVm = new DownloadItemViewModel(task, _startHandler, _pauseHandler, _resumeHandler, _repository, _restartHandler, _notificationService, _fileStorage);
         itemVm.Deleted += OnItemDeleted;
         itemVm.StateChanged += OnItemStateChanged;
         itemVm.ConfirmDeleteHandler = ConfirmDeleteHandler;
@@ -312,10 +316,7 @@ public partial class MainWindowViewModel : ObservableObject
     public async Task PauseAllAsync()
     {
         var downloadingItems = AllDownloads.Where(d => d.CanPause).ToList();
-        foreach (var item in downloadingItems)
-        {
-            await item.PauseAsync();
-        }
+        await Task.WhenAll(downloadingItems.Select(item => item.PauseAsync()));
     }
 
     [RelayCommand]

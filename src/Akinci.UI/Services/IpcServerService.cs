@@ -107,6 +107,14 @@ public sealed class IpcServerService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// İsteğin Akıncı'nın kendi eklentisinden gelip gelmediğini döner. Origin başlığını tarayıcı yazar,
+    /// eklentiler değiştiremez; bu yüzden kimliğin tam eşleşmesi yeterlidir.
+    /// </summary>
+    internal static bool IsAkinciExtensionOrigin(string? origin) =>
+        BrowserIntegrationService.AllowedExtensionIds.Any(id =>
+            string.Equals(origin, $"chrome-extension://{id}", StringComparison.OrdinalIgnoreCase));
+
     private async Task ProcessRequestAsync(HttpListenerContext context)
     {
         var request = context.Request;
@@ -121,11 +129,9 @@ public sealed class IpcServerService : IAsyncDisposable
         // 1. Origin Güvenlik Doğrulaması (CSRF & Drive-by Download Koruması)
         var origin = request.Headers["Origin"];
         bool hasOrigin = !string.IsNullOrEmpty(origin);
-        bool isExtensionOrigin = hasOrigin &&
-            (origin!.StartsWith("chrome-extension://", StringComparison.OrdinalIgnoreCase) ||
-             origin.StartsWith("moz-extension://", StringComparison.OrdinalIgnoreCase));
+        bool isExtensionOrigin = IsAkinciExtensionOrigin(origin);
 
-        // Eğer bir web sayfası (http://, https://) yerel porta istek atıyorsa doğrudan reddet
+        // Bir web sayfası veya başka bir eklenti yerel porta istek atıyorsa doğrudan reddet
         if (hasOrigin && !isExtensionOrigin)
         {
             response.StatusCode = (int)HttpStatusCode.Forbidden;

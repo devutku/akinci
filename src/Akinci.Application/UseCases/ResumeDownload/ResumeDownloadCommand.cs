@@ -22,7 +22,8 @@ public sealed class ResumeDownloadCommandHandler
         IFileStorageService fileStorage,
         IFileHashCalculator? hashCalculator = null,
         IFileSecurityScanner? securityScanner = null,
-        IBandwidthThrottler? throttler = null)
+        IBandwidthThrottler? throttler = null,
+        IHttpMetadataService? metadataService = null)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _startDownloadHandler = new StartDownloadCommandHandler(
@@ -31,7 +32,8 @@ public sealed class ResumeDownloadCommandHandler
             fileStorage,
             hashCalculator,
             securityScanner,
-            throttler);
+            throttler,
+            metadataService);
     }
 
     public async Task HandleAsync(ResumeDownloadCommand command, CancellationToken cancellationToken = default)
