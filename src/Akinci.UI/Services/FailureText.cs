@@ -1,29 +1,38 @@
+using Akinci.UI.Localization;
+
 namespace Akinci.UI.Services;
 
+/// <summary>Duran indirmeyi sürdürmek için kullanıcının yapacağı iş.</summary>
+public enum FailureRemedy
+{
+    Retry,
+    NewLink,
+    StartOver
+}
+
 /// <summary>
-/// Motorun teknik hata metnini, kullanıcının ne yapacağını bilebileceği kısa bir nedene çevirir.
+/// Kayıttaki teknik hata metnini, kullanıcının ne yapacağını bilebileceği kısa bir nedene çevirir.
+/// Çekirdek bu metni arayüz dili ne olursa olsun Türkçe yazar; aranan parçalar bu yüzden Türkçedir.
 /// </summary>
 public static class FailureText
 {
-    public const string Expired = "Bağlantının süresi doldu";
-    public const string FileMissing = "Dosya diskten silinmiş";
-
     /// <param name="reason">DownloadTask.FailureReason ya da istisna iletisi.</param>
-    /// <returns>Kısa neden ve yeni bir bağlantının işe yarayıp yaramayacağı.</returns>
-    public static (string Text, bool NeedsNewLink) Describe(string? reason)
+    public static (string Text, FailureRemedy Remedy) Describe(string? reason)
     {
-        if (string.IsNullOrWhiteSpace(reason)) return ("İndirme durdu", false);
+        if (string.IsNullOrWhiteSpace(reason)) return (Strings.FailureStopped, FailureRemedy.Retry);
 
         bool Has(params string[] parts) => parts.Any(p => reason.Contains(p, StringComparison.OrdinalIgnoreCase));
 
-        if (Has("diskten silinmiş")) return (FileMissing, false);
-        if (Has("HTTP 401", "HTTP 403", "HTTP 410")) return (Expired, true);
-        if (Has("HTTP 404")) return ("Dosya sunucuda yok", true);
-        if (Has("web sayfası (HTML)")) return ("Bağlantı dosyaya değil, sayfaya gidiyor", true);
-        if (Has("HTTP 429")) return ("Sunucu çok istek aldığı için bekletiyor", false);
-        if (Has("HTTP 5")) return ("Sunucu yanıt vermiyor", false);
-        if (Has("disk", "space", "yer yok")) return ("Diskte yer kalmadı", false);
-        if (Has("host", "socket", "connection", "bağlantı", "network", "timed out", "timeout")) return ("İnternet bağlantısı koptu", false);
-        return ("İndirme durdu", false);
+        if (Has("diskten silinmiş")) return (Strings.FailureFileMissing, FailureRemedy.StartOver);
+        if (Has("HTTP 206")) return (Strings.FailureCannotContinue, FailureRemedy.StartOver);
+        if (Has("web sayfası (HTML)")) return (Strings.FailureLinkIsPage, FailureRemedy.NewLink);
+        if (Has("(DRM)")) return (Strings.FailureProtected, FailureRemedy.Retry);
+        if (Has("HTTP 401", "HTTP 403", "HTTP 410")) return (Strings.FailureExpired, FailureRemedy.NewLink);
+        if (Has("HTTP 404")) return (Strings.FailureNotOnServer, FailureRemedy.NewLink);
+        if (Has("HTTP 429")) return (Strings.FailureServerBusy, FailureRemedy.Retry);
+        if (Has("HTTP 5", "veri göndermiyor", "zamanında indirilemedi")) return (Strings.FailureServerSilent, FailureRemedy.Retry);
+        if (Has("disk", "space", "yer yok")) return (Strings.FailureDiskFull, FailureRemedy.Retry);
+        if (Has("host", "socket", "connection", "bağlantı", "network", "timed out", "timeout")) return (Strings.FailureNoInternet, FailureRemedy.Retry);
+        return (Strings.FailureStopped, FailureRemedy.Retry);
     }
 }

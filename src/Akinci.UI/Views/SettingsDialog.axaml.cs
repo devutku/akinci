@@ -1,3 +1,4 @@
+using Akinci.UI.Localization;
 using Akinci.UI.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -10,6 +11,8 @@ public partial class SettingsDialog : Window
     public SettingsDialog()
     {
         InitializeComponent();
+        DialogPlacement.KeepOnScreen(this);
+        TxtVersion.Text = $"Akıncı {typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3)}";
     }
 
     private async void OnBrowseFolderClick(object? sender, RoutedEventArgs e)
@@ -18,7 +21,7 @@ public partial class SettingsDialog : Window
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "İndirme klasörünü seç",
+                Title = Strings.ChooseDownloadFolder,
                 AllowMultiple = false
             });
 

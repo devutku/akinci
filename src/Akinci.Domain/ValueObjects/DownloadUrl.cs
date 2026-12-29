@@ -38,17 +38,17 @@ public sealed record DownloadUrl
     {
         if (string.IsNullOrWhiteSpace(url))
         {
-            throw new DomainException("İndirme URL'i boş olamaz.");
+            throw InvalidDownloadUrlException.Empty();
         }
 
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
         {
-            throw new DomainException($"Geçersiz URL formatı: '{url}'.");
+            throw InvalidDownloadUrlException.InvalidFormat(url);
         }
 
         if (!SupportedSchemes.Contains(uri.Scheme))
         {
-            throw new DomainException($"Desteklenmeyen URL şeması: '{uri.Scheme}'. Yalnızca HTTP, HTTPS, FTP ve FTPS desteklenir.");
+            throw InvalidDownloadUrlException.UnsupportedScheme(url, uri.Scheme);
         }
 
         return new DownloadUrl(uri);
@@ -56,8 +56,8 @@ public sealed record DownloadUrl
 
     public string GetFileNameFromUrl()
     {
-        var path = Uri.AbsolutePath;
-        var fileName = Path.GetFileName(path);
+        // Yalnızca son bölümün yüzde kodlaması çözülür (ör. T%C3%BCrk%C3%A7e.pdf → Türkçe.pdf)
+        var fileName = Uri.UnescapeDataString(Path.GetFileName(Uri.AbsolutePath));
         if (string.IsNullOrWhiteSpace(fileName))
         {
             return IsHls ? "stream_recording.ts" : "download.bin";

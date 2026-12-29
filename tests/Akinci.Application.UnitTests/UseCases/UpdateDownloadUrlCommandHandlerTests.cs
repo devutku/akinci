@@ -1,5 +1,7 @@
 using Akinci.Application.DTOs;
 using Akinci.Application.UnitTests.Fakes;
+using Akinci.Application.Exceptions;
+using Akinci.Application.UseCases.StartDownload;
 using Akinci.Application.UseCases.UpdateDownloadUrl;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
@@ -115,7 +117,46 @@ public class UpdateDownloadUrlCommandHandlerTests
             "https://example.com/different-file.zip",
             ValidateWithServer: true);
 
-        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.HandleAsync(command));
-        Assert.Contains("eşleşmiyor", ex.Message);
+        var ex = await Assert.ThrowsAsync<DifferentFileException>(() => handler.HandleAsync(command));
+        Assert.Equal((1000, 2000), (ex.ExpectedBytes, ex.ActualBytes));
+        Assert.Equal("https://example.com/expired-link.zip", task.Url.Value);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ValidateWithServer_WhenLinkIsAWebPage_KeepsTheOldLink()
+    {
+        var task = CreateTestTask();
+        await _repository.AddAsync(task);
+        _metadataService.MetadataToReturn = new FileMetadataDto(null, false, null, null, "text/html; charset=utf-8");
+
+        var handler = new UpdateDownloadUrlCommandHandler(_repository, _metadataService);
+        await Assert.ThrowsAsync<HtmlInsteadOfFileException>(() => handler.HandleAsync(
+            new UpdateDownloadUrlCommand(task.Id, "https://example.com/login", ValidateWithServer: true)));
+
+        Assert.Equal("https://example.com/expired-link.zip", task.Url.Value);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RefreshedLink_KeepsTheDownloadedPart_EvenIfTheNewServerUsesAnotherETag(bool validateWithServer)
+    {
+        var task = CreateTestTask();
+        task.SetRemoteVersion("\"eski\"", DateTimeOffset.UnixEpoch);
+        task.InitializeChunks(2);
+        task.Chunks[0].AdvanceOffset(500);
+        await _repository.AddAsync(task);
+        var storage = new FakeFileStorageService { Files = { [task.DestinationFilePath] = new byte[1000] } };
+        _metadataService.MetadataToReturn = new FileMetadataDto(1000, true, null, "\"yeni\"", "application/zip", DateTimeOffset.UnixEpoch.AddDays(1));
+
+        await new UpdateDownloadUrlCommandHandler(_repository, _metadataService).HandleAsync(
+            new UpdateDownloadUrlCommand(task.Id, "https://mirror.example.com/file.zip", ValidateWithServer: validateWithServer));
+        await new StartDownloadCommandHandler(_repository, new FakeChunkDownloader { FillByte = 0xBB }, storage, metadataService: _metadataService)
+            .HandleAsync(new StartDownloadCommand(task.Id));
+
+        Assert.Equal(DownloadStatus.Completed, task.Status);
+        Assert.Equal("\"yeni\"", task.ETag); // sonraki duraklatmada dosyanın değişip değişmediği yeni sunucuya göre anlaşılır
+        Assert.Equal(0x00, storage.Files[task.DestinationFilePath][0]);
+        Assert.Equal(0xBB, storage.Files[task.DestinationFilePath][999]);
     }
 }

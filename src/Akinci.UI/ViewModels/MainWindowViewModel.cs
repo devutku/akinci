@@ -2,12 +2,15 @@ using System.Collections.ObjectModel;
 using Akinci.Application.Ports;
 using Akinci.Application.UseCases.CreateDownload;
 using Akinci.Application.UseCases.PauseDownload;
+using Akinci.Application.UseCases.RecoverInterruptedDownloads;
+using Akinci.Application.UseCases.RestartDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.StartDownload;
 using Akinci.Application.UseCases.UpdateDownloadUrl;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
 using Akinci.Domain.ValueObjects;
+using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -24,14 +27,16 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly StartDownloadCommandHandler _startHandler;
     private readonly PauseDownloadCommandHandler _pauseHandler;
     private readonly ResumeDownloadCommandHandler _resumeHandler;
+    private readonly RestartDownloadCommandHandler _restartHandler;
+    private readonly RecoverInterruptedDownloadsCommandHandler _recoverHandler;
     private readonly UpdateDownloadUrlCommandHandler? _updateUrlHandler;
     private readonly IDownloadRepository _repository;
     private readonly SettingsService _settingsService;
     private readonly INotificationService? _notificationService;
-    private readonly IFileStorageService? _fileStorage;
     private readonly ISystemActionService? _systemAction;
     private readonly INetworkConnectivityService? _networkService;
     private bool _initialized;
+    private bool _queueSuspended;
 
     /// <summary>Bütün indirmeler, en yenisi başta.</summary>
     public ObservableCollection<DownloadItemViewModel> AllDownloads { get; } = new();
@@ -65,7 +70,7 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShutdownText))]
     private int _shutdownSeconds;
 
-    public string ShutdownText => $"İndirmeler bitti. Bilgisayar {ShutdownSeconds} sn sonra kapanacak.";
+    public string ShutdownText => Strings.ShutdownCountdown(ShutdownSeconds);
 
     [ObservableProperty]
     private string _totalSpeedText = "";
@@ -88,8 +93,8 @@ public partial class MainWindowViewModel : ObservableObject
     public bool HasDownloads => AllDownloads.Count > 0;
     public bool HasNoMatch => HasDownloads && !HasActive && !HasWaiting && !HasDone;
     public string NoMatchText => string.IsNullOrWhiteSpace(SearchQuery)
-        ? "Bu türde indirme yok"
-        : $"“{SearchQuery.Trim()}” ile eşleşen indirme yok";
+        ? Strings.NoneOfThisType
+        : Strings.NoMatch(SearchQuery.Trim());
 
     /// <summary>Ekrandaki sırayla görünen satırlar; ok tuşları bunu izler.</summary>
     public IEnumerable<DownloadItemViewModel> VisibleItems => Active.Concat(Waiting).Concat(Done);
@@ -99,10 +104,11 @@ public partial class MainWindowViewModel : ObservableObject
         StartDownloadCommandHandler startHandler,
         PauseDownloadCommandHandler pauseHandler,
         ResumeDownloadCommandHandler resumeHandler,
+        RestartDownloadCommandHandler restartHandler,
         IDownloadRepository repository,
         SettingsService settingsService,
+        RecoverInterruptedDownloadsCommandHandler recoverHandler,
         INotificationService? notificationService = null,
-        IFileStorageService? fileStorage = null,
         ISystemActionService? systemAction = null,
         UpdateDownloadUrlCommandHandler? updateUrlHandler = null,
         INetworkConnectivityService? networkService = null,
@@ -112,10 +118,11 @@ public partial class MainWindowViewModel : ObservableObject
         _startHandler = startHandler;
         _pauseHandler = pauseHandler;
         _resumeHandler = resumeHandler;
+        _restartHandler = restartHandler;
+        _recoverHandler = recoverHandler;
         _repository = repository;
         _settingsService = settingsService;
         _notificationService = notificationService;
-        _fileStorage = fileStorage;
         _systemAction = systemAction;
         _updateUrlHandler = updateUrlHandler;
         _networkService = networkService;
@@ -168,7 +175,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (reconnectable.Count > 0)
             {
                 _notificationService?.ShowNotification(
-                    "İnternet geldi, duran indirmeler sürüyor",
+                    Strings.InternetBack,
                     "",
                     NotificationType.Information);
 
@@ -190,13 +197,16 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _systemAction?.CancelPendingShutdown();
         HasPendingShutdown = false;
-        _notificationService?.ShowNotification("Kapatma iptal edildi", "", NotificationType.Information);
+        _notificationService?.ShowNotification(Strings.ShutdownCanceled, "", NotificationType.Information);
     }
 
     public async Task InitializeAsync()
     {
         // Pencere tepsiden geri açıldığında çalışan indirmelerin satırları yeniden kurulmasın
         if (_initialized) return;
+
+        // Akıncı indirme sürerken kapandıysa kayıtta hâlâ "iniyor" yazar; bunlar duraklatılmış görünsün
+        await _recoverHandler.HandleAsync();
 
         var tasks = await _repository.GetAllAsync();
         Dispatcher.UIThread.Post(() =>
@@ -221,8 +231,8 @@ public partial class MainWindowViewModel : ObservableObject
             _pauseHandler,
             _resumeHandler,
             _repository,
+            _restartHandler,
             _notificationService,
-            _fileStorage,
             _updateUrlHandler);
 
         itemVm.Deleted += OnItemDeleted;
@@ -252,12 +262,12 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (option == Views.DeleteDownloadOption.DeleteFileAndList)
         {
-            _notificationService?.ShowNotification("Dosya silindi", item.FileName, NotificationType.Information);
+            _notificationService?.ShowNotification(Strings.FileDeleted, item.FileName, NotificationType.Information);
         }
         else
         {
-            _notificationService?.ShowNotification("Listeden kaldırıldı", item.FileName, NotificationType.Information,
-                "Geri al", async () => await UndoRemoveAsync(item, index));
+            _notificationService?.ShowNotification(Strings.RemovedFromList, item.FileName, NotificationType.Information,
+                Strings.Undo, async () => await UndoRemoveAsync(item, index));
         }
     }
 
@@ -293,8 +303,19 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Sıradakiler, ilk eklenen önce.</summary>
     private IEnumerable<DownloadItemViewModel> Queue => AllDownloads.Where(d => d.Status == DownloadStatus.Pending).Reverse();
 
+    /// <summary>
+    /// Akıncı kapanırken inenleri duraklatır. Sıradakiler sırada kalır ve bir sonraki açılışta başlar.
+    /// </summary>
+    public Task PauseForShutdownAsync()
+    {
+        _queueSuspended = true;
+        return Task.WhenAll(AllDownloads.Where(d => d.IsActive).ToList().Select(d => d.PauseAsync()));
+    }
+
     public void ProcessQueue()
     {
+        if (_queueSuspended) return;
+
         int maxConcurrent = _settingsService.Current.MaxConcurrentDownloads;
         int availableSlots = maxConcurrent <= 0
             ? int.MaxValue
@@ -405,7 +426,7 @@ public partial class MainWindowViewModel : ObservableObject
         var text = remaining.Count > 0 && remaining.All(r => r.HasValue)
             ? DisplayFormat.Duration(remaining.Max()!.Value)
             : "";
-        AllDoneText = text.Length > 0 ? $"Hepsi {text} sonra biter" : "";
+        AllDoneText = text.Length > 0 ? Strings.AllDoneIn(text) : "";
     }
 
     [RelayCommand]

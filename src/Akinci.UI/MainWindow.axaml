@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Akinci.UI.Localization"
         xmlns:vm="using:Akinci.UI.ViewModels"
         xmlns:v="using:Akinci.UI.Views"
         xmlns:c="using:Akinci.UI.Controls"
@@ -26,9 +27,9 @@
                 </StackPanel>
 
                 <TextBox x:Name="SearchInputBox" Grid.Column="1" Margin="24,0,0,0" MinHeight="34" Height="34" Padding="0,0,10,0"
-                         Text="{Binding SearchQuery}" PlaceholderText="Ad ya da site ara"
+                         Text="{Binding SearchQuery}" PlaceholderText="{x:Static l:Strings.SearchPlaceholder}"
                          Background="{DynamicResource GroundBrush}" BorderBrush="{DynamicResource LineBrush}"
-                         AutomationProperties.Name="İndirmelerde ara" VerticalAlignment="Center">
+                         AutomationProperties.Name="{x:Static l:Strings.SearchName}" VerticalAlignment="Center">
                     <TextBox.InnerLeftContent>
                         <c:LineIcon Data="{StaticResource IconSearch}" Margin="10,0,8,0" TextElement.Foreground="{DynamicResource MutedBrush}" />
                     </TextBox.InnerLeftContent>
@@ -41,18 +42,18 @@
                 <Button Grid.Column="3" Classes="btn gold" Click="OnAddDownloadClick" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <c:LineIcon Data="{StaticResource IconPlus}" />
-                        <TextBlock Text="İndirme ekle" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static l:Strings.AddDownload}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
 
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center">
-                    <Button Classes="icon window" Click="OnMinimizeClick" ToolTip.Tip="Simge durumuna küçült" AutomationProperties.Name="Simge durumuna küçült">
+                    <Button Classes="icon window" Click="OnMinimizeClick" ToolTip.Tip="{x:Static l:Strings.Minimize}" AutomationProperties.Name="{x:Static l:Strings.Minimize}">
                         <c:LineIcon Data="{StaticResource IconMinimize}" />
                     </Button>
-                    <Button Classes="icon window" Click="OnMaximizeClick" ToolTip.Tip="Büyüt ya da eski boyuta dön" AutomationProperties.Name="Büyüt ya da eski boyuta dön">
+                    <Button Classes="icon window" Click="OnMaximizeClick" ToolTip.Tip="{x:Static l:Strings.MaximizeRestore}" AutomationProperties.Name="{x:Static l:Strings.MaximizeRestore}">
                         <c:LineIcon Data="{StaticResource IconMaximize}" />
                     </Button>
-                    <Button Classes="icon window close" Click="OnCloseClick" ToolTip.Tip="Kapat, indirmeler arka planda sürer" AutomationProperties.Name="Kapat">
+                    <Button Classes="icon window close" Click="OnCloseClick" ToolTip.Tip="{x:Static l:Strings.CloseToBackground}" AutomationProperties.Name="{x:Static l:Strings.Close}">
                         <c:LineIcon Data="{StaticResource IconClose}" />
                     </Button>
                 </StackPanel>
@@ -65,7 +66,7 @@
                 <TextBlock Text="{Binding ShutdownText}" Foreground="{DynamicResource GoldInkBrush}" FontWeight="SemiBold" VerticalAlignment="Center"
                            AutomationProperties.LiveSetting="Assertive" />
                 <Button Grid.Column="1" Classes="btn" Background="{DynamicResource GoldInkBrush}" Foreground="#FBEED5"
-                        Content="Kapatmayı iptal et" Command="{Binding CancelShutdownCommand}" />
+                        Content="{x:Static l:Strings.CancelShutdown}" Command="{Binding CancelShutdownCommand}" />
             </Grid>
         </Border>
 

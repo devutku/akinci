@@ -1,3 +1,4 @@
+using Akinci.UI.Localization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
@@ -15,13 +16,14 @@ public partial class DeleteDownloadDialog : Window
     public DeleteDownloadDialog()
     {
         InitializeComponent();
+        DialogPlacement.KeepOnScreen(this);
     }
 
     /// <param name="downloaded">İnen miktar, "101 MB" gibi.</param>
     public DeleteDownloadDialog(string fileName, string downloaded) : this()
     {
         TxtFileName.Text = fileName;
-        TxtExplanation.Text = $"Listeden kaldırırsan inen {downloaded} diskte kalır. Dosyayı da silersen geri alamazsın.";
+        TxtExplanation.Text = Strings.DeleteExplanation(downloaded);
         Opened += (_, _) => BtnRemove.Focus();
     }
 

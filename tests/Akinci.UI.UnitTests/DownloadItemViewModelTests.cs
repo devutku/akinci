@@ -1,12 +1,19 @@
+using System.Net;
+using Akinci.Application.DTOs;
 using Akinci.Application.Ports;
 using Akinci.Application.UseCases.PauseDownload;
+using Akinci.Application.UseCases.RecoverInterruptedDownloads;
+using Akinci.Application.UseCases.RestartDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.StartDownload;
+using Akinci.Application.UseCases.UpdateDownloadUrl;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
 using Akinci.Domain.ValueObjects;
 using Akinci.Infrastructure.Persistence;
 using Akinci.Infrastructure.Storage;
+using Akinci.UI.Localization;
+using Akinci.UI.Services;
 using Akinci.UI.ViewModels;
 using Akinci.UI.Views;
 using AppNotificationType = Akinci.Application.Ports.NotificationType;
@@ -70,16 +77,150 @@ public sealed class DownloadItemViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task StartNow_WorksWhenAkinciWasClosedDuringTheDownload()
+    public async Task Continue_WorksWhenAkinciWasClosedDuringTheDownload()
     {
-        var item = await CreateAsync(wasDownloading: true);
-        Assert.Equal(DownloadStatus.Pending, item.Status);
+        var task = (await CreateAsync()).Task;
+        task.Start();
+        await _repository.UpdateAsync(task);
+
+        await new RecoverInterruptedDownloadsCommandHandler(_repository).HandleAsync();
+        var reopened = CreateItem((await _repository.GetByIdAsync(task.Id))!);
+        Assert.Equal(DownloadStatus.Paused, reopened.Status);
         _downloader.Delay = TimeSpan.Zero;
+        reopened.ContinueCommand.Execute(null);
 
-        item.ContinueCommand.Execute(null);
-
-        await Until(() => item.IsCompleted);
+        await Until(() => reopened.IsCompleted);
     }
+
+    [Fact]
+    public async Task Pause_ShowsItselfAtOnceAndIsSavedWhenTheEngineStops()
+    {
+        var item = await StartStuckAsync();
+
+        var pause = item.PauseAsync();
+        Assert.False(pause.IsCompleted);
+        Assert.Equal(Strings.StatusPaused, item.StatusText);
+        Assert.False(item.CanPause);
+
+        _storage.Release();
+        await pause;
+        Assert.True(item.CanResume);
+        Assert.Equal(DownloadStatus.Paused, (await _repository.GetByIdAsync(item.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task FinishedDownload_ShowsNotification()
+    {
+        var item = await CreateFinishedAsync();
+
+        Assert.Contains(_notifications.Shown, n => n.Title == Strings.DownloadFinished(item.FileName));
+    }
+
+    [Fact]
+    public async Task Restart_DownloadsAFinishedFileAgainAfterReopening()
+    {
+        var item = await CreateFinishedAsync();
+        var reopened = CreateItem((await _repository.GetByIdAsync(item.Id))!);
+        _downloader.Fill = 0xBB;
+
+        await reopened.RestartAsync();
+        await Until(() => reopened.IsCompleted);
+
+        Assert.All(await File.ReadAllBytesAsync(item.DestinationFilePath), b => Assert.Equal(0xBB, b));
+    }
+
+    [Fact]
+    public async Task Restart_WithADeadLinkKeepsTheFileAndTheRow()
+    {
+        var item = await CreateFinishedAsync();
+        _downloader.IsDead = true;
+
+        await item.RestartAsync();
+
+        Assert.True(item.IsCompleted);
+        Assert.Equal(Size, new FileInfo(item.DestinationFilePath).Length);
+        Assert.Contains(_notifications.Shown, n => n.Title == Strings.RestartFailed(item.FileName));
+    }
+
+    [Fact]
+    public async Task Restart_WorksWhileTheFileIsDownloading()
+    {
+        var item = await StartStuckAsync();
+        _downloader.Fill = 0xBB;
+
+        var restart = item.RestartAsync();
+        _storage.Release();
+        await restart;
+        _downloader.Delay = TimeSpan.Zero;
+        await Until(() => item.IsCompleted);
+
+        Assert.Equal(0, _downloader.Running);
+        Assert.All(await File.ReadAllBytesAsync(item.DestinationFilePath), b => Assert.Equal(0xBB, b));
+    }
+
+    [Theory]
+    [InlineData("https://example.com/giris", "text/html", Size)]
+    [InlineData("https://example.com/baska.iso", null, Size + 1L)]
+    public async Task RefreshLink_RejectsALinkThatIsNotTheSameFile(string newLink, string? contentType, long size)
+    {
+        var item = await StartStuckAsync();
+        _storage.Release();
+        await Until(() => _downloader.Blocks >= 3);
+        await item.PauseAsync();
+        long downloaded = item.Task.DownloadedBytes;
+        _downloader.Metadata = new FileMetadataDto(size, true, null, null, contentType);
+        item.RequestRefreshUrlHandler = _ => Task.FromResult<string?>(newLink);
+
+        await item.RefreshUrlAsync();
+
+        Assert.True(item.IsPaused);
+        Assert.Equal("https://example.com/buyuk.iso", item.Url);
+        Assert.Equal(downloaded, (await _repository.GetByIdAsync(item.Id))!.DownloadedBytes);
+        Assert.Contains(_notifications.Shown, n => n.Title == Strings.LinkRefreshFailed);
+    }
+
+    [Fact]
+    public async Task RefreshLink_ContinuesFromWhereItStopped()
+    {
+        var item = await StartStuckAsync();
+        _storage.Release();
+        await Until(() => _downloader.Blocks >= 3);
+        await item.PauseAsync();
+        _downloader.Metadata = new FileMetadataDto(Size, true, null, "\"yeni\"", null);
+        _downloader.Fill = 0xBB;
+        _downloader.Delay = TimeSpan.Zero;
+        item.RequestRefreshUrlHandler = _ => Task.FromResult<string?>("https://example.org/buyuk.iso");
+
+        await item.RefreshUrlAsync();
+        await Until(() => item.IsCompleted);
+
+        var bytes = await File.ReadAllBytesAsync(item.DestinationFilePath);
+        Assert.Equal(SlowDownloader.FirstFill, bytes[0]); // ilk inen kısım duruyor
+        Assert.Equal(0xBB, bytes[^1]);
+    }
+
+    [Fact]
+    public async Task DeleteFile_LeavesOtherFilesWithTheSamePrefix()
+    {
+        var item = await CreateFinishedAsync();
+        var note = item.DestinationFilePath + ".notlarim.txt";
+        await File.WriteAllTextAsync(note, "x");
+        item.ConfirmDeleteHandler = _ => Task.FromResult(DeleteDownloadOption.DeleteFileAndList);
+
+        await item.DeleteAsync();
+
+        Assert.False(File.Exists(item.DestinationFilePath));
+        Assert.True(File.Exists(note));
+    }
+
+    [Theory]
+    [InlineData("chrome-extension://coeeghhijegibfhhodhnjhjffaipckok", true)]
+    [InlineData("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false)]
+    [InlineData("chrome-extension://coeeghhijegibfhhodhnjhjffaipckok.evil.com", false)]
+    [InlineData("https://example.com", false)]
+    [InlineData(null, false)]
+    public void LocalPort_AcceptsOnlyAkinciExtension(string? origin, bool expected) =>
+        Assert.Equal(expected, IpcServerService.IsAkinciExtensionOrigin(origin));
 
     [Fact]
     public async Task ResumeAll_KeepsItsPlaceInTheQueueWhenPressedDuringAPause()
@@ -182,7 +323,7 @@ public sealed class DownloadItemViewModelTests : IDisposable
         _downloader.Delay = TimeSpan.Zero;
         item.ContinueCommand.Execute(null);
         await Until(() => item.IsCompleted);
-        Assert.All(File.ReadAllBytes(item.DestinationFilePath), b => Assert.Equal(SlowDownloader.Fill, b));
+        Assert.All(File.ReadAllBytes(item.DestinationFilePath), b => Assert.Equal(SlowDownloader.FirstFill, b));
     }
 
     public void Dispose()
@@ -202,23 +343,33 @@ public sealed class DownloadItemViewModelTests : IDisposable
         return item;
     }
 
-    private async Task<DownloadItemViewModel> CreateAsync(bool wasDownloading = false)
+    private async Task<DownloadItemViewModel> CreateFinishedAsync()
+    {
+        var item = await CreateAsync();
+        _downloader.Delay = TimeSpan.Zero;
+        await item.StartDownloadAsync();
+        Assert.True(item.IsCompleted);
+        return item;
+    }
+
+    private async Task<DownloadItemViewModel> CreateAsync()
     {
         var task = DownloadTask.Create(DownloadUrl.Create("https://example.com/buyuk.iso"), Path.Combine(_directory, "buyuk.iso"), Size, true);
         task.InitializeChunks(1);
-        if (wasDownloading) task.Start();
         await _storage.PreAllocateAsync(task.DestinationFilePath, Size);
         await _repository.AddAsync(task);
-
-        return new DownloadItemViewModel(
-            task,
-            new StartDownloadCommandHandler(_repository, _downloader, _storage),
-            new PauseDownloadCommandHandler(_repository),
-            new ResumeDownloadCommandHandler(_repository, _downloader, _storage),
-            _repository,
-            _notifications,
-            _storage);
+        return CreateItem(task);
     }
+
+    private DownloadItemViewModel CreateItem(DownloadTask task) => new(
+        task,
+        new StartDownloadCommandHandler(_repository, _downloader, _storage, metadataService: _downloader),
+        new PauseDownloadCommandHandler(_repository),
+        new ResumeDownloadCommandHandler(_repository, _downloader, _storage, metadataService: _downloader),
+        _repository,
+        new RestartDownloadCommandHandler(_downloader, _repository, _storage),
+        _notifications,
+        new UpdateDownloadUrlCommandHandler(_repository, _downloader));
 
     private static async Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string what = "")
     {
@@ -261,10 +412,14 @@ public sealed class DownloadItemViewModelTests : IDisposable
         public void Dispose() => _disk.Dispose();
     }
 
-    private sealed class SlowDownloader : IChunkDownloader
+    private sealed class SlowDownloader : IChunkDownloader, IHttpMetadataService
     {
-        public const byte Fill = 0xAB;
+        public const byte FirstFill = 0xAB;
         private int _running;
+
+        public byte Fill { get; set; } = FirstFill;
+        public bool IsDead { get; set; }
+        public FileMetadataDto Metadata { get; set; } = new(Size, true, null, null, null);
 
         public int Running => _running;
         public int Blocks { get; private set; }
@@ -290,6 +445,9 @@ public sealed class DownloadItemViewModelTests : IDisposable
                 Interlocked.Decrement(ref _running);
             }
         }
+
+        public Task<FileMetadataDto> GetMetadataAsync(DownloadUrl url, DownloadCredentials? credentials = null, CancellationToken cancellationToken = default) =>
+            IsDead ? throw new HttpRequestException("404", null, HttpStatusCode.NotFound) : Task.FromResult(Metadata);
     }
 
     private sealed class RecordingNotifications : INotificationService

@@ -1,3 +1,4 @@
+using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -11,6 +12,7 @@ public partial class InstallExtensionDialog : Window
     public InstallExtensionDialog()
     {
         InitializeComponent();
+        DialogPlacement.KeepOnScreen(this);
     }
 
     public InstallExtensionDialog(SettingsService settingsService) : this()
@@ -20,12 +22,11 @@ public partial class InstallExtensionDialog : Window
 
     private void OnInstallClick(object? sender, RoutedEventArgs e)
     {
-        var success = BrowserIntegrationService.SetupIntegration();
-        if (success)
+        var result = BrowserIntegrationService.SetupIntegration();
+        if (result.Success)
         {
-            // Eklenti klasörünü aç ve Chrome eklentiler sayfasına yönlendir
-            BrowserIntegrationService.OpenExtensionFolder();
-            BrowserIntegrationService.OpenChromeExtensionsPage();
+            // Tarayıcı köprüsü kaydedildi; eklentiyi tek tıkla kurmak için Chrome Web Mağazası sayfasını aç
+            BrowserIntegrationService.OpenChromeWebStorePage();
 
             if (_settingsService != null)
             {
@@ -38,12 +39,8 @@ public partial class InstallExtensionDialog : Window
         }
         else
         {
-            var txt = this.FindControl<TextBlock>("TxtStatus");
-            if (txt != null)
-            {
-                txt.Text = "Kurulum kayıt defterine yazamadı. Akıncı'yı yönetici olarak açıp yeniden dene.";
-                txt.Classes.Add("error");
-            }
+            TxtStatus.Text = result.Error ?? Strings.ExtensionInstallFailedGeneric;
+            TxtStatus.Classes.Add("error");
         }
     }
 

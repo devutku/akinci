@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Akinci.UI.Localization"
         x:Class="Akinci.UI.Views.InstallExtensionDialog"
-        Title="Tarayıcı eklentisi"
+        Title="{x:Static l:Strings.ExtensionDialogTitle}"
         Icon="/Assets/akinci.ico"
         Width="520"
         SizeToContent="Height"
@@ -9,14 +10,14 @@
         CanResize="False">
 
     <StackPanel Margin="24,20,24,22" Spacing="14">
-        <TextBlock Classes="title" Text="Tarayıcıdaki indirmeler Akıncı'ya gelsin" TextWrapping="Wrap" />
-        <TextBlock TextWrapping="Wrap" Text="Eklenti kurulunca Chrome ve Edge'de başlattığın indirmeyi Akıncı devralır. Giriş yaptığın sitelerin dosyaları da oturumunla birlikte aktarılır." />
-        <TextBlock x:Name="TxtStatus" Classes="help" Text="Eklentiyi kur dediğinde eklenti klasörü ve Chrome'un eklentiler sayfası açılır; klasörü o sayfaya sürükle." />
+        <TextBlock Classes="title" Text="{x:Static l:Strings.ExtensionDialogHeader}" TextWrapping="Wrap" />
+        <TextBlock TextWrapping="Wrap" Text="{x:Static l:Strings.ExtensionDialogBody}" />
+        <TextBlock x:Name="TxtStatus" Classes="help" TextWrapping="Wrap" Text="{x:Static l:Strings.ExtensionDialogStatus}" />
         <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
-            <Button Classes="btn quiet" Margin="-14,0,0,0" Content="Bir daha sorma" Click="OnDismissClick" />
+            <Button Classes="btn quiet" Margin="-14,0,0,0" Content="{x:Static l:Strings.DontAskAgain}" Click="OnDismissClick" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                <Button Classes="btn quiet" Content="Daha sonra" Click="OnLaterClick" IsCancel="True" />
-                <Button Classes="btn gold" Content="Eklentiyi kur" Click="OnInstallClick" IsDefault="True" />
+                <Button Classes="btn quiet" Content="{x:Static l:Strings.Later}" Click="OnLaterClick" IsCancel="True" />
+                <Button Classes="btn gold" Content="{x:Static l:Strings.InstallExtension}" Click="OnInstallClick" IsDefault="True" />
             </StackPanel>
         </Grid>
     </StackPanel>

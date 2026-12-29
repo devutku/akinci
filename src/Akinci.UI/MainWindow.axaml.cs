@@ -1,3 +1,5 @@
+using Akinci.Domain.ValueObjects;
+using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Akinci.UI.ViewModels;
 using Akinci.UI.Views;
@@ -123,8 +125,8 @@ public partial class MainWindow : Window
             e.Cancel = true;
             Hide();
             _notificationService?.ShowNotification(
-                "Akıncı arka planda çalışıyor",
-                "İndirmeler sürüyor. Bildirim alanındaki simgesinden geri açabilirsin.",
+                Strings.RunningInBackgroundTitle,
+                Strings.RunningInBackgroundBody,
                 Application.Ports.NotificationType.Information);
             return;
         }
@@ -179,7 +181,10 @@ public partial class MainWindow : Window
                     catch (Exception ex)
                     {
                         // Sunucuya ulaşılamadı ya da diskte yer yok; diğer bağlantılar eklenmeye devam etsin
-                        _notificationService?.ShowNotification("İndirme eklenemedi", ex.Message, Application.Ports.NotificationType.Error);
+                        _notificationService?.ShowNotification(
+                            Strings.AddFailed(string.IsNullOrWhiteSpace(customName) ? DownloadUrl.Create(url).GetFileNameFromUrl() : customName),
+                            DownloadErrorText.Format(ex),
+                            Application.Ports.NotificationType.Error);
                     }
                 }
             }

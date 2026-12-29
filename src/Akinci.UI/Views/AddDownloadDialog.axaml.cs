@@ -1,3 +1,4 @@
+using Akinci.UI.Localization;
 using Akinci.UI.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -10,6 +11,7 @@ public partial class AddDownloadDialog : Window
     public AddDownloadDialog()
     {
         InitializeComponent();
+        DialogPlacement.KeepOnScreen(this);
         Opened += (_, _) => TxtUrls.Focus();
     }
 
@@ -19,7 +21,7 @@ public partial class AddDownloadDialog : Window
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "İndirme klasörünü seç",
+                Title = Strings.ChooseDownloadFolder,
                 AllowMultiple = false
             });
 

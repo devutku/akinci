@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <!-- Akinci.UI kendi çalışma zamanıyla dağıtılan bir exe; testler yalnızca içindeki sınıfları kullanır -->
+    <!-- Akinci.UI kendi kendine yeten (self-contained) bir uygulama; testler yalnızca sınıflarını kullanır -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
 

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Akinci.Application.DTOs;
 using Akinci.Application.Ports;
 using Akinci.Application.UseCases.PauseDownload;
+using Akinci.Application.UseCases.RestartDownload;
 using Akinci.Application.UseCases.ResumeDownload;
 using Akinci.Application.UseCases.StartDownload;
 using Akinci.Application.UseCases.UpdateDownloadUrl;
@@ -9,6 +10,7 @@ using Akinci.Domain.Entities;
 using Akinci.Domain.Enums;
 using Akinci.Domain.Exceptions;
 using Akinci.Domain.ValueObjects;
+using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
@@ -27,10 +29,10 @@ public partial class DownloadItemViewModel : ObservableObject
     private readonly StartDownloadCommandHandler _startHandler;
     private readonly PauseDownloadCommandHandler _pauseHandler;
     private readonly ResumeDownloadCommandHandler _resumeHandler;
+    private readonly RestartDownloadCommandHandler _restartHandler;
     private readonly UpdateDownloadUrlCommandHandler? _updateUrlHandler;
     private readonly IDownloadRepository _repository;
     private readonly INotificationService? _notificationService;
-    private readonly IFileStorageService? _fileStorage;
     private readonly ConnectionMap _connections = new();
 
     private CancellationTokenSource? _downloadCts;
@@ -41,7 +43,13 @@ public partial class DownloadItemViewModel : ObservableObject
     /// <summary>Listeden çıktı; arkada duran motorun sonucu artık gösterilmez.</summary>
     private bool _isRemoved;
     private Task _removal = System.Threading.Tasks.Task.CompletedTask;
+
+    /// <summary>Kayıttaki neden; çekirdek onu hep Türkçe yazar.</summary>
     private string? _failureReason;
+
+    /// <summary>Bu oturumda alınan hatanın arayüz dilindeki tam metni.</summary>
+    private string? _failureDetail;
+
     private long _downloadedBytes;
     private long? _totalBytes;
     private long _lastProgressAt;
@@ -98,28 +106,29 @@ public partial class DownloadItemViewModel : ObservableObject
     public bool IsFailed => Status == DownloadStatus.Failed;
     public bool IsPaused => Status is DownloadStatus.Paused or DownloadStatus.Canceled;
     public bool IsQueued => Status == DownloadStatus.Pending;
-    public bool NeedsNewLink => IsFailed && FailureText.Describe(_failureReason).NeedsNewLink;
-    public bool IsFileMissing => IsFailed && FailureText.Describe(_failureReason).Text == FailureText.FileMissing;
+    public bool NeedsNewLink => IsFailed && FailureText.Describe(_failureReason).Remedy == FailureRemedy.NewLink;
+    public bool NeedsRestart => IsFailed && FailureText.Describe(_failureReason).Remedy == FailureRemedy.StartOver;
     public bool HasProgress => _downloadedBytes > 0;
 
     public string StatusText => Status switch
     {
-        DownloadStatus.Pending => QueuePosition > 0 ? $"{QueuePosition}. sırada" : "Sırada bekliyor",
+        DownloadStatus.Pending => QueuePosition > 0 ? Strings.QueuePosition(QueuePosition) : Strings.StatusQueued,
         DownloadStatus.Failed => FailureText.Describe(_failureReason).Text,
-        DownloadStatus.Downloading => "İniyor",
-        DownloadStatus.Completed => "Tamamlandı",
-        _ => "Duraklatıldı"
+        DownloadStatus.Downloading => Strings.StatusDownloading,
+        DownloadStatus.Completed => Strings.StatusCompleted,
+        _ => Strings.StatusPaused
     };
 
-    /// <summary>Motorun kendi hata metni; satırda kısası görünür, ipucunda tamamı.</summary>
-    public string? StatusDetail => IsFailed ? _failureReason : null;
+    /// <summary>Hatanın tamamı; satırda kısası görünür, bu ipucunda çıkar.</summary>
+    public string? StatusDetail => !IsFailed ? null
+        : _failureDetail ?? (Loc.Current == AppLanguage.Turkish ? _failureReason : null);
 
     /// <summary>Bekleyen satırdaki düğme.</summary>
     public string ContinueLabel => Status switch
     {
-        DownloadStatus.Pending => "Şimdi başlat",
-        DownloadStatus.Failed => NeedsNewLink ? "Bağlantıyı yenile" : IsFileMissing ? "Baştan indir" : "Yeniden dene",
-        _ => "Devam et"
+        DownloadStatus.Pending => Strings.StartNow,
+        DownloadStatus.Failed => NeedsNewLink ? Strings.RefreshLink : NeedsRestart ? Strings.Restart : Strings.Retry,
+        _ => Strings.Resume
     };
 
     // --- Sayılar ---
@@ -129,10 +138,10 @@ public partial class DownloadItemViewModel : ObservableObject
         : null;
 
     public string DownloadedText => DisplayFormat.Bytes(_downloadedBytes);
-    public string SizeText => _totalBytes is > 0 ? DisplayFormat.Bytes(_totalBytes.Value) : IsCompleted ? DownloadedText : "Bilinmiyor";
-    public string AmountText => !HasProgress ? _totalBytes is > 0 ? SizeText : "Boyutu bilinmiyor"
+    public string SizeText => _totalBytes is > 0 ? DisplayFormat.Bytes(_totalBytes.Value) : IsCompleted ? DownloadedText : Strings.Unknown;
+    public string AmountText => !HasProgress ? _totalBytes is > 0 ? SizeText : Strings.SizeUnknown
         : _totalBytes is > 0 ? $"{DownloadedText} / {SizeText}"
-        : $"{DownloadedText} indi";
+        : Strings.DownloadedAmount(DownloadedText);
     public string PercentText => _totalBytes is > 0 ? DisplayFormat.Percent(100.0 * _downloadedBytes / _totalBytes.Value) : "";
     public string SpeedText => DisplayFormat.Rate(CurrentSpeedBytesPerSecond);
     public string EtaText => RemainingSeconds is { } seconds ? DisplayFormat.Duration(seconds) : "";
@@ -142,9 +151,9 @@ public partial class DownloadItemViewModel : ObservableObject
 
     /// <summary>Büyük yazı: yüzde, boyut bilinmiyorsa inen miktar.</summary>
     public string Headline => _totalBytes is > 0 ? PercentText : DownloadedText;
-    public string HeadlineStatus => !IsActive ? IsQueued ? "Sırada bekliyor" : StatusText
-        : EtaText.Length > 0 ? $"{EtaText} kaldı"
-        : CurrentSpeedBytesPerSecond > 0 ? "Kalan süre bilinmiyor" : "Veri bekleniyor";
+    public string HeadlineStatus => !IsActive ? IsQueued ? Strings.StatusQueued : StatusText
+        : EtaText.Length > 0 ? Strings.TimeLeft(EtaText)
+        : CurrentSpeedBytesPerSecond > 0 ? Strings.TimeLeftUnknown : Strings.WaitingForData;
     public string HeadlineAmount => IsActive ? SpeedText : AmountText;
 
     public IReadOnlyList<ChunkSegment> Segments => _connections.Segments;
@@ -154,20 +163,21 @@ public partial class DownloadItemViewModel : ObservableObject
     public double? Sweep => _totalBytes is > 0 ? null : _downloadedBytes % (16 << 20) / (double)(16 << 20);
 
     public bool ShowLaneSpeeds => IsActive;
-    public string ConnectionsText => $"{Lanes.Count} bağlantı" +
-        (IsActive && Lanes.Count <= Controls.ConnectionColumns.MaxLabels ? ", KB/sn" : "");
+    public string ConnectionsText => IsActive && Lanes.Count <= Controls.ConnectionColumns.MaxLabels
+        ? Strings.ConnectionCountWithSpeeds(Lanes.Count)
+        : Strings.ConnectionCount(Lanes.Count);
 
     public string ConnectionsHint
     {
         get
         {
             if (Lanes.Count <= 1 && (!Task.SupportsRangeRequests || _totalBytes is not > 0))
-                return "Sunucu dosyayı parça parça vermiyor, tek bağlantıyla iner.";
+                return Strings.HintSingleConnection;
             if (IsQueued && !HasProgress)
-                return $"Sırası gelince {Lanes.Count} bağlantıyla başlar.";
+                return Strings.HintQueued(Lanes.Count);
             if (IsActive && _connections.LastTakeover is { } take)
-                return $"{take.By}. bağlantı parçasını bitirdi, {take.From}. bağlantının kalan yarısını devraldı.";
-            return "Parçasını bitiren bağlantı, en çok işi kalanın yarısını devralır.";
+                return Strings.HintTakeover(take.By, take.From);
+            return Strings.HintSharing;
         }
     }
 
@@ -184,17 +194,17 @@ public partial class DownloadItemViewModel : ObservableObject
 
     private int Warnings => (SecurityVerdict?.MaliciousVotes ?? 0) + (SecurityVerdict?.SuspiciousVotes ?? 0);
 
-    public string VerdictText => IsScanning ? "Taranıyor"
-        : HasThreat ? $"{Warnings} antivirüs uyardı"
-        : IsSafe ? "Temiz"
-        : SecurityVerdict is { IsScanned: true } ? "Kaydı yok"
-        : "Taranmadı";
+    public string VerdictText => IsScanning ? Strings.VerdictScanning
+        : HasThreat ? Strings.VerdictWarnings(Warnings)
+        : IsSafe ? Strings.VerdictClean
+        : SecurityVerdict is { Reason: SecurityVerdictReason.NotFound } ? Strings.VerdictNoRecord
+        : Strings.VerdictNotScanned;
 
-    public string VerdictDetail => IsScanning ? "Taranıyor"
-        : HasThreat ? $"{Warnings} / {SecurityVerdict!.TotalEngines} antivirüs uyardı"
-        : IsSafe ? $"{SecurityVerdict!.TotalEngines} antivirüste temiz"
-        : SecurityVerdict is { IsScanned: true } ? "VirusTotal bu dosyayı tanımıyor"
-        : SecurityVerdict?.CustomMessage ?? "Taranmadı";
+    public string VerdictDetail => IsScanning ? Strings.VerdictScanning
+        : HasThreat ? Strings.VerdictWarningsOf(Warnings, SecurityVerdict!.TotalEngines)
+        : IsSafe ? Strings.VerdictCleanIn(SecurityVerdict!.TotalEngines)
+        : SecurityVerdict is null or { IsScanned: false, Reason: SecurityVerdictReason.None } ? Strings.VerdictNotScanned
+        : SecurityVerdictText.Format(SecurityVerdict);
 
     public Func<DownloadItemViewModel, Task<string?>>? RequestRefreshUrlHandler { get; set; }
     public Func<DownloadItemViewModel, Task<Views.DeleteDownloadOption>>? ConfirmDeleteHandler { get; set; }
@@ -211,21 +221,20 @@ public partial class DownloadItemViewModel : ObservableObject
         PauseDownloadCommandHandler pauseHandler,
         ResumeDownloadCommandHandler resumeHandler,
         IDownloadRepository repository,
+        RestartDownloadCommandHandler restartHandler,
         INotificationService? notificationService = null,
-        IFileStorageService? fileStorage = null,
         UpdateDownloadUrlCommandHandler? updateUrlHandler = null)
     {
         Task = task;
         _startHandler = startHandler;
         _pauseHandler = pauseHandler;
         _resumeHandler = resumeHandler;
+        _restartHandler = restartHandler;
         _updateUrlHandler = updateUrlHandler;
         _repository = repository;
         _notificationService = notificationService;
-        _fileStorage = fileStorage;
 
-        // "İndiriliyor" olarak kayıtlı ama bu oturumda başlatılmamış: Akıncı indirme sürerken kapanmış, sıraya dönsün
-        _status = task.Status == DownloadStatus.Downloading ? DownloadStatus.Pending : task.Status;
+        _status = task.Status;
         ReadTask();
     }
 
@@ -249,6 +258,7 @@ public partial class DownloadItemViewModel : ObservableObject
         _downloadedBytes = Task.DownloadedBytes;
         _totalBytes = Task.TotalBytes;
         _failureReason = Task.FailureReason;
+        _failureDetail = null;
         _connections.Load(Task.Chunks.Select(c => new ChunkProgressDto(
             c.Index, c.Range.Start, c.Range.End, c.CurrentOffset, c.DownloadedBytes, c.ProgressPercentage, c.IsCompleted)));
     }
@@ -330,7 +340,6 @@ public partial class DownloadItemViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     public Task ResumeAsync() => !CanResume
         ? System.Threading.Tasks.Task.CompletedTask
-        : IsQueued ? StartDownloadAsync() // Akıncı indirme sürerken kapandıysa kayıtta hâlâ "iniyor" yazar, devam ettirici bunu reddeder
         : _run = RunAsync(_run, (progress, token) => _resumeHandler.HandleAsync(new ResumeDownloadCommand(Id, progress), token));
 
     private async Task RunAsync(Task previous, Func<IProgress<DownloadProgressDto>, CancellationToken, Task> download)
@@ -373,6 +382,7 @@ public partial class DownloadItemViewModel : ObservableObject
         if (error != null)
         {
             _failureReason ??= error.Message;
+            _failureDetail = DownloadErrorText.Format(error);
             Status = DownloadStatus.Failed;
             OnPropertyChanged(string.Empty);
         }
@@ -388,11 +398,11 @@ public partial class DownloadItemViewModel : ObservableObject
     {
         if (IsFailed)
         {
-            _notificationService?.ShowNotification($"{FileName} inemedi", StatusText, NotificationType.Error);
+            _notificationService?.ShowNotification(Strings.DownloadFailed(FileName), StatusText, NotificationType.Error);
         }
         else if (IsCompleted && HasThreat && HasReport)
         {
-            _notificationService?.ShowNotification(FileName, VerdictText, NotificationType.Warning, "Raporu gör", OpenSecurityReport);
+            _notificationService?.ShowNotification(FileName, VerdictText, NotificationType.Warning, Strings.ViewReport, OpenSecurityReport);
         }
         else if (IsCompleted && HasThreat)
         {
@@ -400,7 +410,7 @@ public partial class DownloadItemViewModel : ObservableObject
         }
         else if (IsCompleted)
         {
-            _notificationService?.ShowNotification($"{FileName} indi", "", NotificationType.Success, "Aç", OpenFile);
+            _notificationService?.ShowNotification(Strings.DownloadFinished(FileName), "", NotificationType.Success, Strings.OpenFile, OpenFile);
         }
     }
 
@@ -448,46 +458,46 @@ public partial class DownloadItemViewModel : ObservableObject
 
     /// <summary>Bekleyen satırdaki düğme ve boşluk tuşu.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    public Task ContinueAsync() => NeedsNewLink ? Once(RefreshUrlCommand) : IsFileMissing ? Once(RestartCommand) : ResumeAsync();
+    public Task ContinueAsync() => NeedsNewLink ? Once(RefreshUrlCommand) : NeedsRestart ? Once(RestartCommand) : ResumeAsync();
 
     /// <summary>Çift basışta ikinci kez başlatmaz.</summary>
     private static Task Once(IAsyncRelayCommand command) =>
         command.IsRunning ? System.Threading.Tasks.Task.CompletedTask : command.ExecuteAsync(null);
 
     [RelayCommand]
-    public async Task RestartAsync()
+    public Task RestartAsync()
     {
         if (CanPause)
         {
-            await PauseAsync();
+            _ = PauseAsync();
         }
 
-        await Settled(_run);
+        return _run = FinishRestartAsync(_run);
+    }
+
+    private async Task FinishRestartAsync(Task previous)
+    {
+        await Settled(previous);
         if (_isRemoved) return;
 
+        var before = _downloadCts;
         try
         {
-            _fileStorage?.DeleteFile(DestinationFilePath);
-            if (File.Exists(DestinationFilePath))
-            {
-                File.Delete(DestinationFilePath);
-            }
+            Task = await _restartHandler.HandleAsync(new RestartDownloadCommand(Id, DefaultConnections()));
         }
         catch (Exception ex)
         {
-            _notificationService?.ShowNotification($"{FileName} baştan indirilemedi", ex.Message, NotificationType.Error);
+            // Bağlantı artık çalışmıyorsa eldeki dosyaya dokunulmaz, satır eski durumunda kalır
+            _notificationService?.ShowNotification(Strings.RestartFailed(FileName), DownloadErrorText.Format(ex), NotificationType.Error);
             return;
         }
 
-        // Kayıt da baştan açılır: eski parçalar depoda kalırsa yenileriyle karışır
-        var fresh = new DownloadTask(Id, Task.Url, Task.DestinationFilePath, Task.TotalBytes, Task.SupportsRangeRequests, DownloadStatus.Pending, Task.Credentials);
-        fresh.InitializeChunks(Math.Clamp(Task.Chunks.Count, 1, Math.Max(1, DefaultConnections())));
-        await _repository.DeleteAsync(Id);
-        await _repository.AddAsync(fresh);
-
-        Task = fresh;
+        if (_isRemoved) return;
         ReadTask();
-        _ = StartDownloadAsync();
+        OnPropertyChanged(string.Empty);
+
+        // Sunucu yanıtlarken Devam et'e basıldıysa sıradaki iş zaten baştan indirecek
+        if (_downloadCts == before) _ = StartDownloadAsync();
     }
 
     [RelayCommand]
@@ -511,22 +521,23 @@ public partial class DownloadItemViewModel : ObservableObject
 
         try
         {
-            await _updateUrlHandler.HandleAsync(new UpdateDownloadUrlCommand(Id, newUrl));
+            // Başka bir dosyanın bağlantısı kabul edilse inen kısım çöpe giderdi
+            await _updateUrlHandler.HandleAsync(new UpdateDownloadUrlCommand(Id, newUrl, ValidateWithServer: true));
             await ReloadAsync();
-            _notificationService?.ShowNotification("Bağlantı yenilendi, indirme sürüyor", FileName, NotificationType.Success);
+            _notificationService?.ShowNotification(Strings.LinkRefreshed, FileName, NotificationType.Success);
             _ = ResumeAsync();
         }
         catch (Exception ex)
         {
-            _notificationService?.ShowNotification("Bağlantı yenilenemedi", ex.Message, NotificationType.Error);
+            _notificationService?.ShowNotification(Strings.LinkRefreshFailed, DownloadErrorText.Format(ex), NotificationType.Error);
         }
     }
 
     [RelayCommand]
-    public Task CopyUrlAsync() => CopyAsync(Url, "Adres kopyalandı");
+    public Task CopyUrlAsync() => CopyAsync(Url, Strings.LinkCopied);
 
     [RelayCommand]
-    public Task CopySha256Async() => CopyAsync(Task.Sha256Hash, "SHA-256 kopyalandı");
+    public Task CopySha256Async() => CopyAsync(Task.Sha256Hash, Strings.Sha256Copied);
 
     private async Task CopyAsync(string? text, string message)
     {
@@ -544,11 +555,11 @@ public partial class DownloadItemViewModel : ObservableObject
     {
         if (!File.Exists(DestinationFilePath))
         {
-            _notificationService?.ShowNotification("Dosya yerinde yok", "Taşınmış ya da silinmiş olabilir. Menüden baştan indirebilirsin.", NotificationType.Warning);
+            _notificationService?.ShowNotification(Strings.FileNotFoundTitle, Strings.FileNotFoundBody, NotificationType.Warning);
             return;
         }
 
-        Launch(new ProcessStartInfo { FileName = DestinationFilePath, UseShellExecute = true }, "Dosya açılamadı");
+        Launch(new ProcessStartInfo { FileName = DestinationFilePath, UseShellExecute = true }, Strings.CannotOpenFile);
     }
 
     [RelayCommand]
@@ -557,15 +568,15 @@ public partial class DownloadItemViewModel : ObservableObject
         if (OperatingSystem.IsWindows() && File.Exists(DestinationFilePath))
         {
             // Klasörü açar ve dosyayı seçili gösterir
-            Launch(new ProcessStartInfo { FileName = "explorer.exe", Arguments = $"/select,\"{DestinationFilePath}\"" }, "Klasör açılamadı");
+            Launch(new ProcessStartInfo { FileName = "explorer.exe", Arguments = $"/select,\"{DestinationFilePath}\"" }, Strings.CannotOpenFolder);
         }
         else if (Directory.Exists(Folder))
         {
-            Launch(new ProcessStartInfo { FileName = Folder, UseShellExecute = true }, "Klasör açılamadı");
+            Launch(new ProcessStartInfo { FileName = Folder, UseShellExecute = true }, Strings.CannotOpenFolder);
         }
         else
         {
-            _notificationService?.ShowNotification("Klasör yerinde yok", Folder, NotificationType.Warning);
+            _notificationService?.ShowNotification(Strings.FolderNotFound, Folder, NotificationType.Warning);
         }
     }
 
@@ -574,7 +585,7 @@ public partial class DownloadItemViewModel : ObservableObject
     {
         if (HasReport)
         {
-            Launch(new ProcessStartInfo { FileName = SecurityVerdict!.ScanUrl, UseShellExecute = true }, "Rapor açılamadı");
+            Launch(new ProcessStartInfo { FileName = SecurityVerdict!.ScanUrl, UseShellExecute = true }, Strings.CannotOpenReport);
         }
     }
 
@@ -615,7 +626,7 @@ public partial class DownloadItemViewModel : ObservableObject
         if (deletion.IsFaulted)
         {
             // Dosya başka bir programda açık; satır kalsın ki yeniden denenebilsin
-            _notificationService?.ShowNotification($"{FileName} silinemedi", deletion.Exception.GetBaseException().Message, NotificationType.Error);
+            _notificationService?.ShowNotification(Strings.DeleteFailed(FileName), deletion.Exception.GetBaseException().Message, NotificationType.Error);
             return;
         }
 
@@ -652,7 +663,7 @@ public partial class DownloadItemViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _notificationService?.ShowNotification($"{FileName} silinemedi", ex.Message, NotificationType.Error);
+            _notificationService?.ShowNotification(Strings.DeleteFailed(FileName), ex.Message, NotificationType.Error);
         }
     }
 

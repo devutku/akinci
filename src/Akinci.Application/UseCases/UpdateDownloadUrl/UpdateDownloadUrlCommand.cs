@@ -1,3 +1,5 @@
+using Akinci.Application.DTOs;
+using Akinci.Application.Exceptions;
 using Akinci.Application.Ports;
 using Akinci.Domain.Entities;
 using Akinci.Domain.Exceptions;
@@ -31,17 +33,27 @@ public sealed class UpdateDownloadUrlCommandHandler
 
         var newUrl = DownloadUrl.Create(command.NewUrl);
 
+        FileMetadataDto? metadata = null;
         if (command.ValidateWithServer && _metadataService != null)
         {
-            var metadata = await _metadataService.GetMetadataAsync(newUrl, command.Credentials, cancellationToken);
-            if (task.TotalBytes.HasValue && metadata.ContentLength.HasValue && task.TotalBytes.Value != metadata.ContentLength.Value)
+            metadata = await _metadataService.GetMetadataAsync(newUrl, command.Credentials ?? task.Credentials, cancellationToken);
+            if (metadata.IsWebPageInsteadOf(task.DestinationFilePath))
             {
-                throw new DomainException(
-                    $"Yeni bağlantıdaki dosya boyutu ({metadata.ContentLength.Value} bayt), mevcut dosya boyutu ({task.TotalBytes.Value} bayt) ile eşleşmiyor.");
+                throw new HtmlInsteadOfFileException();
+            }
+
+            if (task.TotalBytes is > 0 && metadata.ContentLength is > 0 && task.TotalBytes.Value != metadata.ContentLength.Value)
+            {
+                throw new DifferentFileException(task.TotalBytes.Value, metadata.ContentLength.Value);
             }
         }
 
         task.UpdateUrl(newUrl, command.Credentials);
+        if (metadata != null)
+        {
+            task.SetRemoteVersion(metadata.ETag, metadata.LastModified);
+        }
+
         await _repository.UpdateAsync(task, cancellationToken);
 
         return task;

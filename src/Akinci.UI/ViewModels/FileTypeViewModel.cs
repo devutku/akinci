@@ -1,4 +1,5 @@
 using Akinci.Domain.Enums;
+using Akinci.UI.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Akinci.UI.ViewModels;
@@ -10,13 +11,13 @@ public partial class FileTypeViewModel(FileCategory category) : ObservableObject
 
     public string Label { get; } = category switch
     {
-        FileCategory.All => "Hepsi",
-        FileCategory.Video => "Videolar",
-        FileCategory.Audio => "Müzik ve ses",
-        FileCategory.Document => "Belgeler",
-        FileCategory.Program => "Programlar",
-        FileCategory.Archive => "Sıkıştırılmış",
-        _ => "Diğer"
+        FileCategory.All => Strings.CategoryAll,
+        FileCategory.Video => Strings.CategoryVideo,
+        FileCategory.Audio => Strings.CategoryAudio,
+        FileCategory.Document => Strings.CategoryDocuments,
+        FileCategory.Program => Strings.CategoryPrograms,
+        FileCategory.Archive => Strings.CategoryArchives,
+        _ => Strings.CategoryOther
     };
 
     [ObservableProperty]

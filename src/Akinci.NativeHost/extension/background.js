@@ -72,35 +72,38 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 });
 
+// Yakalanan indirmeyi Akıncı'ya aktarır. Tarayıcının indirmesi ancak Akıncı kabul ettikten sonra iptal edilir;
+// Akıncı kapalıysa veya bağlantıyı indiremiyorsa dosyayı tarayıcı indirmeye devam eder.
+async function handOverDownload(downloadItem) {
+  const cookies = await getCookiesForUrl(downloadItem.url, downloadItem.referrer);
+  const accepted = await sendToAkinci(downloadItem.url, downloadItem.referrer, downloadItem.filename, cookies);
+  if (accepted) {
+    chrome.downloads.cancel(downloadItem.id, () => {
+      // İndirme çubuğundaki kalıntıyı temizle
+      chrome.downloads.erase({ id: downloadItem.id });
+    });
+  }
+  return accepted;
+}
+
 // 2. Sessiz Otomatik Yakalama (Determining Filename aşamasında yakalama)
-// Tarayıcı dosyayı diske yazmaya başlamadan hemen önce devreye girer
+// Tarayıcı dosya adını kesinleştirmek için yanıtımızı bekler; bu sırada indirmeyi Akıncı'ya aktarmayı deneriz
 if (chrome.downloads && chrome.downloads.onDeterminingFilename) {
   chrome.downloads.onDeterminingFilename.addListener((downloadItem, suggest) => {
-    if (shouldIntercept(downloadItem.filename, downloadItem.url)) {
-      // Tarayıcının kendi indirmesini mikrosaniyede sessizce iptal et
-      chrome.downloads.cancel(downloadItem.id, () => {
-        // İndirme çubuğundaki kalıntıyı temizle
-        chrome.downloads.erase({ id: downloadItem.id });
-      });
-
-      // Çerezleri al ve doğrudan Akıncı'ya aktar
-      getCookiesForUrl(downloadItem.url, downloadItem.referrer).then(cookies => {
-        sendToAkinci(downloadItem.url, downloadItem.referrer, downloadItem.filename, cookies);
-      });
+    if (!shouldIntercept(downloadItem.filename, downloadItem.url)) {
+      suggest();
       return;
     }
-    suggest();
+    handOverDownload(downloadItem).then(accepted => {
+      if (!accepted) suggest();
+    }, () => suggest());
+    return true; // suggest() daha sonra çağrılacak
   });
 } else if (chrome.downloads && chrome.downloads.onCreated) {
   // Eski API / Fallback desteği
   chrome.downloads.onCreated.addListener((downloadItem) => {
     if (shouldIntercept(downloadItem.filename, downloadItem.url)) {
-      chrome.downloads.cancel(downloadItem.id, () => {
-        chrome.downloads.erase({ id: downloadItem.id });
-      });
-      getCookiesForUrl(downloadItem.url, downloadItem.referrer).then(cookies => {
-        sendToAkinci(downloadItem.url, downloadItem.referrer, downloadItem.filename, cookies);
-      });
+      handOverDownload(downloadItem);
     }
   });
 }
@@ -183,7 +186,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-// 3. Akıncı Motoruna İletme (Native Messaging Host veya HTTP IPC)
+// 5. Akıncı Motoruna İletme (Native Messaging Host veya HTTP IPC). Akıncı indirmeyi kabul ettiyse true döner.
 async function sendToAkinci(url, referrer, customFileName, cookies) {
   const payload = {
     url: url,
@@ -194,17 +197,30 @@ async function sendToAkinci(url, referrer, customFileName, cookies) {
   };
 
   // 1. Önce Native Messaging Host üzerinden dene
-  try {
-    chrome.runtime.sendNativeMessage(HOST_NAME, payload, (response) => {
-      if (chrome.runtime.lastError || !response || response.status !== "success") {
-        fallbackHttpIpc(payload);
-      } else {
-        console.log("[Akıncı] Başarıyla aktarıldı:", response);
-      }
-    });
-  } catch (err) {
-    fallbackHttpIpc(payload);
+  const response = await sendViaNativeHost(payload);
+  if (response?.status === "success") {
+    console.log("[Akıncı] Başarıyla aktarıldı:", response);
+    return true;
   }
+  if (response?.status === "rejected") {
+    console.warn("[Akıncı] Bağlantı kabul edilmedi:", response);
+    return false;
+  }
+
+  // 2. Köprü kurulu değilse veya uygulamaya ulaşamadıysa doğrudan yerel bağlantıyı dene
+  return fallbackHttpIpc(payload);
+}
+
+function sendViaNativeHost(payload) {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendNativeMessage(HOST_NAME, payload, (response) => {
+        resolve(chrome.runtime.lastError ? null : response);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 async function fallbackHttpIpc(payload) {
@@ -219,7 +235,9 @@ async function fallbackHttpIpc(payload) {
     } else {
       console.error("[Akıncı] HTTP IPC hatası:", res.statusText);
     }
+    return res.ok;
   } catch (e) {
     console.error("[Akıncı] Akıncı masaüstü uygulaması çalışmıyor olabilir:", e);
+    return false;
   }
 }

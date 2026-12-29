@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Akinci.UI.Localization"
              xmlns:vm="using:Akinci.UI.ViewModels"
              xmlns:c="using:Akinci.UI.Controls"
              x:Class="Akinci.UI.Views.DownloadListView"
@@ -26,10 +27,10 @@
                         </Grid>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <Button Classes="icon solid" Command="{Binding PauseCommand}" ToolTip.Tip="Duraklat" AutomationProperties.Name="{Binding FileName, StringFormat='Duraklat: {0}'}">
+                        <Button Classes="icon solid" Command="{Binding PauseCommand}" ToolTip.Tip="{x:Static l:Strings.Pause}" AutomationProperties.Name="{Binding FileName, StringFormat={x:Static l:Strings.PauseFormat}}">
                             <c:LineIcon Data="{StaticResource IconPause}" IsFilled="True" />
                         </Button>
-                        <Button Classes="icon" Click="OnMoreClick" ToolTip.Tip="Diğer işlemler" AutomationProperties.Name="{Binding FileName, StringFormat='Diğer işlemler: {0}'}">
+                        <Button Classes="icon" Click="OnMoreClick" ToolTip.Tip="{x:Static l:Strings.MoreActions}" AutomationProperties.Name="{Binding FileName, StringFormat={x:Static l:Strings.MoreActionsFormat}}">
                             <c:LineIcon Data="{StaticResource IconMore}" IsFilled="True" />
                         </Button>
                     </StackPanel>
@@ -57,7 +58,7 @@
                     </StackPanel>
                     <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="4" VerticalAlignment="Center">
                         <Button Classes="btn" Padding="8,0" HorizontalAlignment="Stretch" Content="{Binding ContinueLabel}" Command="{Binding ContinueCommand}" />
-                        <Button Grid.Column="1" Classes="icon" Click="OnMoreClick" ToolTip.Tip="Diğer işlemler" AutomationProperties.Name="{Binding FileName, StringFormat='Diğer işlemler: {0}'}">
+                        <Button Grid.Column="1" Classes="icon" Click="OnMoreClick" ToolTip.Tip="{x:Static l:Strings.MoreActions}" AutomationProperties.Name="{Binding FileName, StringFormat={x:Static l:Strings.MoreActionsFormat}}">
                             <c:LineIcon Data="{StaticResource IconMore}" IsFilled="True" />
                         </Button>
                     </Grid>
@@ -68,7 +69,7 @@
         <DataTemplate x:Key="DoneRow" x:DataType="vm:DownloadItemViewModel">
             <Border Classes="row done" Classes.sel="{Binding IsSelected}" AutomationProperties.Name="{Binding FileName}"
                     Tapped="OnRowTapped" DoubleTapped="OnRowDoubleTapped" ContextRequested="OnRowContextRequested" KeyDown="OnRowKeyDown">
-                <Grid ColumnDefinitions="38,*,146,62,48,128" ColumnSpacing="14">
+                <Grid ColumnDefinitions="38,*,146,62,84,128" ColumnSpacing="14">
                     <Panel Classes="tile"><TextBlock Text="{Binding Extension}" /></Panel>
                     <TextBlock Grid.Column="1" Classes="strong" FontSize="14" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileName}" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding VerdictDetail}">
@@ -80,12 +81,12 @@
                     <TextBlock Grid.Column="3" Classes="muted" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="4" Classes="muted" Text="{Binding FinishedText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
-                        <Button Classes="btn" Padding="10,0" Content="Aç" Command="{Binding OpenFileCommand}" IsVisible="{Binding CanOpen}" />
-                        <Button Classes="btn" Padding="10,0" Content="Raporu gör" Command="{Binding OpenSecurityReportCommand}" IsVisible="{Binding HasThreat}" IsEnabled="{Binding HasReport}" />
-                        <Button Classes="icon" Command="{Binding OpenFolderCommand}" IsVisible="{Binding CanOpen}" ToolTip.Tip="Klasörde göster" AutomationProperties.Name="Klasörde göster">
+                        <Button Classes="btn" Padding="10,0" Content="{x:Static l:Strings.OpenFile}" Command="{Binding OpenFileCommand}" IsVisible="{Binding CanOpen}" />
+                        <Button Classes="btn" Padding="10,0" Content="{x:Static l:Strings.ViewReport}" Command="{Binding OpenSecurityReportCommand}" IsVisible="{Binding HasThreat}" IsEnabled="{Binding HasReport}" />
+                        <Button Classes="icon" Command="{Binding OpenFolderCommand}" IsVisible="{Binding CanOpen}" ToolTip.Tip="{x:Static l:Strings.ShowInFolder}" AutomationProperties.Name="{x:Static l:Strings.ShowInFolder}">
                             <c:LineIcon Data="{StaticResource IconFolder}" />
                         </Button>
-                        <Button Classes="icon" Click="OnMoreClick" ToolTip.Tip="Diğer işlemler" AutomationProperties.Name="{Binding FileName, StringFormat='Diğer işlemler: {0}'}">
+                        <Button Classes="icon" Click="OnMoreClick" ToolTip.Tip="{x:Static l:Strings.MoreActions}" AutomationProperties.Name="{Binding FileName, StringFormat={x:Static l:Strings.MoreActionsFormat}}">
                             <c:LineIcon Data="{StaticResource IconMore}" IsFilled="True" />
                         </Button>
                     </StackPanel>
@@ -116,24 +117,24 @@
 
                 <StackPanel IsVisible="{Binding HasActive}">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="14" Margin="10,12,10,6" Height="34">
-                        <TextBlock Classes="title" Text="İniyor" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" />
+                        <TextBlock Classes="title" Text="{x:Static l:Strings.StatusDownloading}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" />
                         <TextBlock Grid.Column="1" Classes="title" Text="{Binding TotalSpeedText}" Foreground="{DynamicResource FlowTextBrush}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Classes="muted" Text="{Binding AllDoneText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,4,0,0" />
-                        <Button Grid.Column="3" Classes="btn quiet" Height="30" Padding="10,0" Margin="0,0,-10,0" Content="Tümünü duraklat" Command="{Binding PauseAllCommand}" />
+                        <Button Grid.Column="3" Classes="btn quiet" Height="30" Padding="10,0" Margin="0,0,-10,0" Content="{x:Static l:Strings.PauseAll}" Command="{Binding PauseAllCommand}" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Active}" ItemTemplate="{StaticResource ActiveRow}" />
                 </StackPanel>
 
                 <StackPanel IsVisible="{Binding HasWaiting}">
                     <Grid ColumnDefinitions="*,Auto" Margin="10,12,10,6" Height="34">
-                        <TextBlock Classes="title" Text="Bekliyor" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" />
-                        <Button Grid.Column="1" Classes="btn quiet" Height="30" Padding="10,0" Margin="0,0,-10,0" Content="Tümünü başlat" Command="{Binding ResumeAllCommand}" IsVisible="{Binding CanStartAll}" />
+                        <TextBlock Classes="title" Text="{x:Static l:Strings.SectionWaiting}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" />
+                        <Button Grid.Column="1" Classes="btn quiet" Height="30" Padding="10,0" Margin="0,0,-10,0" Content="{x:Static l:Strings.ResumeAll}" Command="{Binding ResumeAllCommand}" IsVisible="{Binding CanStartAll}" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Waiting}" ItemTemplate="{StaticResource WaitingRow}" />
                 </StackPanel>
 
                 <StackPanel IsVisible="{Binding HasDone}">
-                    <TextBlock Classes="title" Text="Tamamlandı" Margin="10,17,10,11" AutomationProperties.HeadingLevel="2" />
+                    <TextBlock Classes="title" Text="{x:Static l:Strings.StatusCompleted}" Margin="10,17,10,11" AutomationProperties.HeadingLevel="2" />
                     <ItemsControl ItemsSource="{Binding Done}" ItemTemplate="{StaticResource DoneRow}" />
                 </StackPanel>
             </StackPanel>
@@ -141,14 +142,14 @@
 
         <StackPanel IsVisible="{Binding HasNoMatch}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
             <TextBlock Classes="title" Text="{Binding NoMatchText}" />
-            <Button Classes="btn" Content="Hepsini göster" Command="{Binding ShowAllCommand}" HorizontalAlignment="Center" />
+            <Button Classes="btn" Content="{x:Static l:Strings.ShowAll}" Command="{Binding ShowAllCommand}" HorizontalAlignment="Center" />
         </StackPanel>
 
         <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
             <Image Source="{StaticResource AkinciMark}" Width="128" Height="94" />
-            <TextBlock Classes="title" Text="Bir bağlantı yapıştır" HorizontalAlignment="Center" />
-            <TextBlock Classes="muted" Text="Ctrl V ile yapıştırdığın bağlantı buraya eklenir." HorizontalAlignment="Center" />
-            <Button Classes="btn" Content="İndirme ekle" Click="OnAddClick" HorizontalAlignment="Center" />
+            <TextBlock Classes="title" Text="{x:Static l:Strings.EmptyTitle}" HorizontalAlignment="Center" />
+            <TextBlock Classes="muted" Text="{x:Static l:Strings.EmptyHint}" HorizontalAlignment="Center" />
+            <Button Classes="btn" Content="{x:Static l:Strings.AddDownload}" Click="OnAddClick" HorizontalAlignment="Center" />
         </StackPanel>
     </Panel>
 </UserControl>

@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Akinci.UI.Localization"
         x:Class="Akinci.UI.Views.RefreshUrlDialog"
-        Title="Bağlantıyı yenile"
+        Title="{x:Static l:Strings.RefreshLink}"
         Icon="/Assets/akinci.ico"
         Width="540"
         SizeToContent="Height"
@@ -16,17 +17,17 @@
         <TextBlock x:Name="TxtExplanation" TextWrapping="Wrap" />
 
         <StackPanel Classes="field">
-            <TextBlock Classes="strong" Text="Yeni bağlantı" />
+            <TextBlock Classes="strong" Text="{x:Static l:Strings.NewLinkLabel}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox x:Name="TxtNewUrl" PlaceholderText="https://" AutomationProperties.Name="Yeni bağlantı" />
-                <Button Grid.Column="1" Classes="btn" Height="36" Content="Yapıştır" Click="OnPasteFromClipboardClick" />
+                <TextBox x:Name="TxtNewUrl" PlaceholderText="https://" AutomationProperties.Name="{x:Static l:Strings.NewLinkLabel}" />
+                <Button Grid.Column="1" Classes="btn" Height="36" Content="{x:Static l:Strings.Paste}" Click="OnPasteFromClipboardClick" />
             </Grid>
             <TextBlock x:Name="TxtError" Classes="error small" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Assertive" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Classes="btn quiet" Content="Vazgeç" Click="OnCancelClick" IsCancel="True" />
-            <Button Classes="btn gold" Content="Yenile ve devam et" Click="OnSaveClick" IsDefault="True" />
+            <Button Classes="btn quiet" Content="{x:Static l:Strings.Cancel}" Click="OnCancelClick" IsCancel="True" />
+            <Button Classes="btn gold" Content="{x:Static l:Strings.RefreshAndContinue}" Click="OnSaveClick" IsDefault="True" />
         </StackPanel>
     </StackPanel>
 </Window>

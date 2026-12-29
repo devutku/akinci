@@ -4,7 +4,7 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanmaktadır ve bu proje [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uymaktadır.
 
-## [Unreleased]
+## [Yayınlanmadı] (Unreleased)
 
 ### ✨ Eklenenler (Added)
 - **Yenilenen Arayüz:**
@@ -20,9 +20,9 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
   - İndirmeler aktif olarak sürerken işletim sisteminin (Windows `SetThreadExecutionState`) uyku veya askıya alma moduna geçmesi otomatik olarak engellendi. İndirmeler durduğunda veya bittiğinde sistem uyku politikası serbest bırakılır.
 - **Kapanma Eylemleri & İptal Çubuğu (Post-Download Actions - Faz 1):**
   - Kuyruktaki tüm indirmeler tamamlandığında otomatik eylem seçeneği: *Hiçbir şey yapma*, *Bilgisayarı Kapat (60sn geri sayımlı)*, *Uyku Moduna Al*, veya *Akıncı'dan Çık*.
-  - Masaüstü arayüzünün üst kısmında kırmızı uyarı çubuğu ve tek tıkla *"Kapatmayı İptal Et"* butonu (`shutdown /a`) entegre edildi.
+  - Geri sayım sırasında ana pencerede uyarı ve tek tıkla *"Kapatmayı iptal et"* düğmesi (`shutdown /a`) entegre edildi.
 - **Süresi Dolan Bağlantıyı Yenileme (Refresh / Update Expired URL - Faz 2):**
-  - Dosya barındırma (Rapidgator, Turbobit, Google Drive vb.) servislerinde süresi dolan veya 403 Forbidden hatası veren indirmeler için sağ tık menüsüne *"İndirme Bağlantısını Yenile..."* seçeneği eklendi.
+  - Dosya barındırma (Rapidgator, Turbobit, Google Drive vb.) servislerinde süresi dolan veya 403 Forbidden hatası veren indirmeler için sağ tık menüsüne *"Bağlantıyı yenile…"* seçeneği eklendi.
   - Özel `RefreshUrlDialog` üzerinden yeni URL girildiğinde mevcut parçalar ve bayt ofsetleri korunarak indirme sıfırlanmadan kaldığı yerden devam ettirilir.
 - **Ağ Kesintisinde Otomatik Yeniden Bağlanma (Auto-Resume on Reconnect - Faz 2):**
   - İşletim sistemi ağ olaylarını (`NetworkAvailabilityChanged`, `NetworkAddressChanged`) dinleyen `NetworkConnectivityService` eklendi.
@@ -33,20 +33,81 @@ Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standard
 - **Tarayıcı Eklentisi Açılır Penceresi (Extension Popup & Link Grabber - Faz 3 & 5):**
   - Chrome ve Edge araç çubuğu simgesine tıklandığında açılan koyu temalı zarif kontrol penceresi (`popup.html`).
   - Akıncı masaüstü bağlantı durumu (Yeşil/Kırmızı rozet), otomatik yakalama açma/kapama anahtarı ve aktif sekmedeki tüm dosya bağlantılarını tek tıkla Akıncı'ya aktaran *Link Grabber* aracı eklendi.
+- **İngilizce Arayüz:** Masaüstü uygulaması artık Türkçe ve İngilizce kullanılabilir. **Ayarlar → Dil / Language** ile "Sistem dili", "Türkçe" veya "English" seçilir; değişiklik Akıncı yeniden başlatıldığında uygulanır.
+  - Yeni kurulumlar Windows'un görüntüleme dilini izler: Windows Türkçe ise Türkçe, değilse İngilizce açılır.
+  - Önceki sürümlerden güncelleyenlerde arayüz, Windows dili farklı olsa bile Türkçe kalır.
+  - Tepsi menüsü, bildirimler, durum ve kalan süre metinleri ile VirusTotal rozeti de seçilen dilde gösterilir.
+  - Sık görülen indirme hataları da seçilen dilde gösterilir: geçersiz veya desteklenmeyen bağlantı, dosya yerine web sayfası gelmesi, sunucunun hata kodu döndürmesi, yetersiz disk alanı ve eksik kullanıcı adı.
+
+### ⚡ Değiştirilenler ve İyileştirmeler (Changed)
+- **VirusTotal Rozeti Taramanın Neden Yapılamadığını Gösterir:** API anahtarı girilmemişse, istek limiti aşılmışsa veya bağlantı kurulamamışsa rozet artık bunu söylüyor. Önceden bu durumların hepsinde "Tarama Bekleniyor" yazıyordu.
+- Güvenlik sonucunun nedeni veritabanına dil bağımsız bir kod olarak kaydedilir (`vt_reason`). Eski kayıtlar açılışta mevcut mesajlarından tanınır.
 
 ### 🐛 Düzeltilenler (Fixed)
+- **Duraklatınca Bekleme:** Windows'ta büyük dosyalar artık seyrek (sparse) oluşturulur; parçalar arasındaki boşluk sıfırla doldurulmadığı için indirme hemen hızlanır ve hemen duraklar. Duraklatma sürerken satırda "Duraklatılıyor…" yazar.
+- **"Baştan indir" Dosyayı Siliyordu:** Tamamlanmış bir indirme yeniden başlatıldığında dosya siliniyor ama yeniden inmiyordu. Artık gerçekten yeniden iner; bağlantı çalışmıyorsa mevcut dosya korunur.
+- **"Dosyayı da sil" Başka Dosyaları da Siliyordu:** Adı indirilen dosyanın adıyla başlayan dosyalara (ör. `arsiv.zip.notlar.txt`) artık dokunulmaz.
+- **Hatalı Bağlantı Uygulamayı Kapatıyordu:** 404 veren veya ulaşılamayan bir bağlantı eklendiğinde bildirim gösterilir.
+- **Tarayıcı Eklentisi (1.1.1):** Tarayıcının indirmesi ancak Akıncı kabul ettikten sonra iptal edilir. Akıncı kapalıysa dosyayı tarayıcı indirir.
+- **Sunucuda Değişen Dosya:** Devam ettirilen indirmenin dosyası sunucuda değişmişse eski ve yeni içerik karışmaz, indirme baştan başlar.
+- **Takılan Bağlantı:** Sunucu 30 saniye veri göndermezse yeniden bağlanılır. Deneme hakkı, indirme ilerledikçe yenilenir.
+- **Parçalı İndirmeyi Desteklemeyen Sunucular:** Bağlantı koptuğunda indirme hatayla bitmez, baştan başlar.
+- **HLS:** Duraklatıp devam edince bölümler tekrarlanmaz; AES-128 şifreli, fMP4 ve bayt aralıklı yayınlar desteklenir; `#EXTINF` ile adres arasında etiket bulunan listeler iner. DRM'li yayınlar bozuk dosya yerine açık bir hata verir.
+- **Tamamlandı Bildirimi:** Yeni eklenen indirmeler bitince de gösterilir. CLI da artık sonucu, SHA-256 değerini ve tarama sonucunu yazdırır.
+- **Türkçe Dosya Adları:** Bağlantıdaki `%C3%BC` gibi kodlar çözülür.
+- Boyutu bilinmeyen, aynı adlı iki indirme artık aynı dosyaya yazmaz.
+- Yeni indirme penceresinden eklenen bir bağlantı eklenemediğinde (ör. hedef sürücüde yetersiz disk alanı) artık bir hata bildirimi gösterilir ve listedeki diğer bağlantılar eklenmeye devam eder. Önceden hata yakalanmıyordu.
 - Biten indirmenin SHA-256 özeti, tarama sonucu ve bildirimi uygulama yeniden açılmadan görünür.
-- *Baştan indir* biten dosyayı silip bırakmaz, yeniden indirir.
-- Uygulama kapanırken inen dosyalar "indiriliyor" durumunda takılı kalmaz, sonraki açılışta sıraya girer.
 - *Tümünü duraklat* sıradaki dosyaları başlatmaz. Sıra, ilk eklenen dosyadan ilerler.
 - İndirmelerin başlangıç ve bitiş saatleri yeniden açılışta korunur.
-- Büyük dosyalarda indirme hemen başlar, *Duraklat*, *Devam et* ve *Sil* beklemeden çalışır. Dosya artık seyrek açılır; Windows aradaki boşluğu sıfırlarla doldurmaz ve diske gereksiz yazmaz.
 - *Devam et*, duraklatma daha bitmeden basılsa da çalışır. Silinen indirme listeden hemen kalkar, arkada inmeye devam etmez.
 - İnen dosya diskten silinirse indirme durur, satırda *Dosya diskten silinmiş* yazar ve *Baştan indir* düğmesi çıkar.
 - Saniyede 128 KB'ın altındaki hız sınırı indirmeyi dondurmaz. Sınır kaldırılınca bekleyen bağlantılar hemen hızlanır.
 - Boş disk alanı hesabı, yarım indirmelerin daha yazılmamış kısmını da sayar.
-- Eklenemeyen bağlantı uygulamayı hataya düşürmez, bildirimle söylenir.
-- Dosya silinirken adı aynı başlayan başka dosyalar (`arsiv.tar` ile `arsiv.tar.gz` gibi) silinmez.
+- Uygulama kapanırken inen dosyalar sonraki açılışta *Duraklatıldı* olarak görünür. Sıradaki dosyalar sırada kalır, kapanırken başlamaz.
+- *Bağlantıyı yenile*, yeni bağlantıyı kaydetmeden önce sunucuya sorar. Başka bir dosyaya ya da web sayfasına giden bağlantı kabul edilmez, inen parçalar bozulmaz.
+
+### 🛡️ Güvenlik (Security)
+- **İndirme Klasörünün Dışına Yazma Engellendi:** Sunucunun gönderdiği dosya adındaki `../`, tam yol, ayrılmış Windows adları ve uzantıyı gizleyen karakterler temizlenir.
+- **Yerel Bağlantı Noktası Yalnızca Akıncı Eklentisini Kabul Eder:** Önceden kurulu herhangi bir eklenti indirme ekleyebiliyordu.
+
+### 📌 Bilinen Sınırlamalar
+- Daha seyrek indirme hataları (ör. bağlantının yarıda kopması, dosya sistemi hataları) İngilizce arayüzde hâlâ Türkçe, sistemden gelenler ise sistemin dilinde görünür. Hata nedeni veritabanına (`failure_reason`) Türkçe kaydedilmeye devam eder; bu alan arayüzde gösterilmez.
+- Tarayıcı eklentisi, kurulum programı ve komut satırı (CLI) henüz yalnızca Türkçe.
+
+---
+
+## [1.1.1] - 2026-11-16
+
+### ⚡ Değiştirilenler ve İyileştirmeler (Changed)
+- **Tarayıcı Eklentisi Chrome Web Mağazası'nda:** Eklenti artık [Chrome Web Mağazası](https://chromewebstore.google.com/detail/coeeghhijegibfhhodhnjhjffaipckok)'nda yayında. "Eklentiyi Kur" adımı tarayıcı köprüsünü yapılandırdıktan sonra Geliştirici modu ve eklenti klasörü yerine mağaza sayfasını açar; "Chrome'a ekle" demek yeterli. Chrome kurulu değilse sayfa varsayılan tarayıcıda açılır (Edge, diğer mağazalardaki uzantılara izin vererek kurabilir).
+
+---
+
+## [1.1.0] - 2026-11-15
+
+### ✨ Eklenenler (Added)
+- **Windows Kurulum Programı (`Akinci-Setup-<sürüm>.exe`):** Inno Setup tabanlı, yönetici izni istemeyen (kullanıcı başına) kurulum sihirbazı.
+  - Türkçe arayüz, Akıncı logosu, lisans sayfası (MIT + GPLv3), isteğe bağlı masaüstü kısayolu ve kurulum sonunda Akıncı'yı başlatma seçeneği.
+  - **VirusTotal sayfası:** API anahtarı olanlar sihirbazda girer, Akıncı ilk açılışta anahtarı ayarlarına alır; olmayanlara kısa açıklama ve ücretsiz hesap bağlantısı gösterilir. Anahtar kurulum günlüğüne yazılmaz.
+  - **Denetim Masası'ndan kaldırma:** Program dosyaları, kısayollar ve tarayıcı köprüsü kayıtları silinir; ayarların ve indirme geçmişinin silinip silinmeyeceği sorulur. İndirilen dosyalara dokunulmaz.
+  - Akıncı açıkken kurulum/kaldırma yapılırsa uygulama kullanıcı onayıyla düzgünce kapatılır, devam eden indirmeler duraklatılıp kaydedilir.
+  - `publish.bat` ve GitHub sürüm iş akışı kurulum programını da üretir.
+- **Tek Örnek (Single Instance):** Akıncı ikinci kez açıldığında yeni pencere açılmaz, çalışan pencere öne getirilir. `Akinci.exe --shutdown` çalışan Akıncı'yı indirmeleri duraklatıp kapatır.
+- **Chrome Web Store Hazırlığı:** Mağaza paketi betiği (`pack-extension.ps1`), gizlilik politikası (`PRIVACY.md`) ve başvuru rehberi (`CHROME_WEB_STORE.md`); mağaza eklenti kimliği tarayıcı köprüsünün izin listesine eklendi.
+
+### ⚡ Değiştirilenler ve İyileştirmeler (Changed)
+- **Kapanışta İndirmeler Korunur:** Tepsideki "Çıkış" artık devam eden indirmeleri duraklatıp kaydettikten sonra uygulamayı kapatır. Açılışta "İndiriliyor" durumunda kalmış (çökme, zorla kapatma) indirmeler "Duraklatıldı" yapılır ve kuyruğu tıkamaz.
+- **Tarayıcı Eklentisi Pano Okumuyor:** İçerik betiği artık panoyu okumuyor ve `clipboardRead` izni kaldırıldı; kopyalanan indirme bağlantısı kullanıcının seçtiği metinden algılanır. Sağ tıkla indirme için "Akıncı ile İndir" menüsü kullanılır.
+- **Sabit Eklenti Kimliği:** Paketlenmemiş eklenti sabit bir kimlik alır; Native Messaging yalnızca Akıncı eklentilerine izin verir (Chrome joker kimliği kabul etmiyordu).
+- Eklenti simgeleri bildirilen boyutlara (16/48/128 px) getirildi.
+
+### 🐛 Düzeltilenler (Fixed)
+- **Hız Sınırı Açıkken Takılma:** Saniyelik limitten büyük okumalar (128 KB tampon, HLS segmentleri) bant genişliği sınırlayıcısında sonsuza dek bekliyordu.
+- **"Güvenli" Yanlış Gösterimi:** VirusTotal'da kaydı olmayan veya hiçbir motorun sonuç vermediği dosyalar artık "güvenli" olarak gösterilmiyor.
+- **Duraklatılan İndirmenin Yeniden Başlaması:** Duraklatılan yeni bir indirme kuyruk tarafından hemen yeniden başlatılabiliyordu; "Yeniden Başlat" sonrasında aynı dosya iki kez indirilebiliyordu.
+- **Eklenti Kurulumu:** "Eklentiyi Kur" düğmesi eklenti dosyalarını bulamadığı halde başarılı diyordu; artık kaynak dosyalar bulunup kopyalanıyor, bulunamazsa gerçek hata mesajı gösteriliyor.
+- **Ayarlar Penceresi:** Küçük ekranlarda pencere ekrandan taşıyor ve kapatma düğmesine ulaşılamıyordu; içerik artık kaydırılabilir ve pencere ekrana sığar.
 
 ---
 

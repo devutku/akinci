@@ -1,10 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Akinci.UI.Localization"
              xmlns:vm="using:Akinci.UI.ViewModels"
              xmlns:c="using:Akinci.UI.Controls"
              x:Class="Akinci.UI.Views.DownloadDetailsView"
              x:DataType="vm:DownloadItemViewModel"
-             AutomationProperties.Name="Seçili indirmenin ayrıntıları">
+             AutomationProperties.Name="{x:Static l:Strings.DetailsName}">
 
     <Border Classes="panel" Background="{DynamicResource RailBrush}">
         <DockPanel>
@@ -12,14 +13,14 @@
             <!-- Düğmeler hep görünür, üstü kayar -->
             <Panel DockPanel.Dock="Bottom" Margin="20,12,20,20">
                 <WrapPanel IsVisible="{Binding !HasThreat}" ItemSpacing="8" LineSpacing="8">
-                    <Button Classes="btn" Content="Aç" Command="{Binding OpenFileCommand}" IsVisible="{Binding CanOpen}" />
-                    <Button Classes="btn" Content="Klasörde göster" Command="{Binding OpenFolderCommand}" />
-                    <Button Classes="btn" Content="SHA-256 kopyala" Command="{Binding CopySha256Command}" IsVisible="{Binding HasSha256}" />
+                    <Button Classes="btn" Content="{x:Static l:Strings.OpenFile}" Command="{Binding OpenFileCommand}" IsVisible="{Binding CanOpen}" />
+                    <Button Classes="btn" Content="{x:Static l:Strings.ShowInFolder}" Command="{Binding OpenFolderCommand}" />
+                    <Button Classes="btn" Content="{x:Static l:Strings.CopySha256}" Command="{Binding CopySha256Command}" IsVisible="{Binding HasSha256}" />
                 </WrapPanel>
                 <WrapPanel IsVisible="{Binding HasThreat}" ItemSpacing="8" LineSpacing="8">
-                    <Button Classes="btn" Content="Raporu gör" Command="{Binding OpenSecurityReportCommand}" IsVisible="{Binding HasReport}" />
-                    <Button Classes="btn bad" Content="Sil…" Command="{Binding DeleteCommand}" />
-                    <Button Classes="btn" Content="Klasörde göster" Command="{Binding OpenFolderCommand}" />
+                    <Button Classes="btn" Content="{x:Static l:Strings.ViewReport}" Command="{Binding OpenSecurityReportCommand}" IsVisible="{Binding HasReport}" />
+                    <Button Classes="btn bad" Content="{x:Static l:Strings.DeleteMenu}" Command="{Binding DeleteCommand}" />
+                    <Button Classes="btn" Content="{x:Static l:Strings.ShowInFolder}" Command="{Binding OpenFolderCommand}" />
                 </WrapPanel>
             </Panel>
 
@@ -29,7 +30,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <TextBlock Classes="strong" FontSize="15" Text="{Binding FileName}" TextWrapping="Wrap" Margin="0,6,0,0" />
                         <Button Grid.Column="1" Classes="icon" Margin="0,0,-8,0" VerticalAlignment="Top" Click="OnCloseClick"
-                                ToolTip.Tip="Ayrıntıları kapat" AutomationProperties.Name="Ayrıntıları kapat">
+                                ToolTip.Tip="{x:Static l:Strings.CloseDetails}" AutomationProperties.Name="{x:Static l:Strings.CloseDetails}">
                             <c:LineIcon Data="{StaticResource IconClose}" />
                         </Button>
                     </Grid>
@@ -58,13 +59,13 @@
                         <Grid.Styles>
                             <Style Selector="TextBlock.value"><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextAlignment" Value="Right" /></Style>
                         </Grid.Styles>
-                        <TextBlock Classes="muted" Text="Boyut" />
+                        <TextBlock Classes="muted" Text="{x:Static l:Strings.DetailSize}" />
                         <TextBlock Grid.Column="1" Classes="value" Text="{Binding SizeText}" />
-                        <TextBlock Grid.Row="1" Classes="muted" Text="Kaynak" />
+                        <TextBlock Grid.Row="1" Classes="muted" Text="{x:Static l:Strings.DetailSource}" />
                         <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding Host}" ToolTip.Tip="{Binding Url}" />
-                        <TextBlock Grid.Row="2" Classes="muted" Text="Klasör" />
+                        <TextBlock Grid.Row="2" Classes="muted" Text="{x:Static l:Strings.DetailFolder}" />
                         <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding Folder}" />
-                        <TextBlock Grid.Row="3" Classes="muted" Text="Bitiş" IsVisible="{Binding IsCompleted}" />
+                        <TextBlock Grid.Row="3" Classes="muted" Text="{x:Static l:Strings.DetailFinished}" IsVisible="{Binding IsCompleted}" />
                         <TextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding FinishedText, TargetNullValue=''}" IsVisible="{Binding IsCompleted}" />
                         <TextBlock Grid.Row="4" Classes="muted" Text="VirusTotal" IsVisible="{Binding IsCompleted}" />
                         <TextBlock Grid.Row="4" Grid.Column="1" Classes="value" Classes.threat="{Binding HasThreat}" Text="{Binding VerdictDetail}" IsVisible="{Binding IsCompleted}" />

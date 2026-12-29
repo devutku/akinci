@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Akinci.Domain.Enums;
+using Akinci.Infrastructure.Settings;
 
 namespace Akinci.UI.Services;
 
@@ -23,8 +25,14 @@ public sealed class AppSettings
 
     public bool EnableClipboardMonitor { get; set; } = false;
 
-    // Faz 1: Uyku Engelleme & Zamanlayıcı & Kapanma Eylemleri
+    /// <summary>
+    /// Arayüz dili: "tr", "en" veya <c>null</c> (Windows dilini izle).
+    /// </summary>
+    public string? Language { get; set; }
+
     public bool PreventSleepWhileDownloading { get; set; } = true;
+
+    public bool AutoResumeOnReconnect { get; set; } = true;
 
     public bool SchedulerEnabled { get; set; } = false;
 
@@ -34,10 +42,7 @@ public sealed class AppSettings
 
     public bool SchedulerStopDownloadsOnTime { get; set; } = true;
 
-    public Akinci.Domain.Enums.PostDownloadAction OnCompletionAction { get; set; } = Akinci.Domain.Enums.PostDownloadAction.None;
-
-    // Faz 2: Ağ Kesintisinde Otomatik Yeniden Bağlanma
-    public bool AutoResumeOnReconnect { get; set; } = true;
+    public PostDownloadAction OnCompletionAction { get; set; } = PostDownloadAction.None;
 }
 
 public sealed class SettingsService
@@ -47,7 +52,9 @@ public sealed class SettingsService
 
     public AppSettings Current => _currentSettings;
 
-    /// <param name="dataDirectory">Ayar dosyasının klasörü. Verilmezse kullanıcı klasöründeki .akinci.</param>
+    /// <param name="dataDirectory">
+    /// Ayar dosyasının klasörü. Verilmezse kullanıcı klasöründeki .akinci; testler gerçek ayarlara dokunmasın diye verilir.
+    /// </param>
     public SettingsService(string? dataDirectory = null)
     {
         var appDir = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".akinci");
@@ -58,6 +65,14 @@ public sealed class SettingsService
 
         _settingsFilePath = Path.Combine(appDir, "settings.json");
         _currentSettings = LoadSettings();
+
+        // Kurulum programının bıraktığı VirusTotal API anahtarını (varsa) ayarlara al
+        var pendingKey = PendingSettingFile.TryConsume(Path.Combine(appDir, "pending-virustotal-key"));
+        if (pendingKey != null)
+        {
+            _currentSettings.VirusTotalApiKey = pendingKey;
+            SaveSettings(_currentSettings);
+        }
     }
 
     private AppSettings LoadSettings()
@@ -70,6 +85,13 @@ public sealed class SettingsService
                 var loaded = JsonSerializer.Deserialize<AppSettings>(json);
                 if (loaded != null)
                 {
+                    if (!HasLanguageKey(json))
+                    {
+                        // Dil seçeneğinden önceki sürümlerden gelen kullanıcı: arayüz şimdiye kadar Türkçeydi,
+                        // Windows dili farklı olsa bile güncellemeden sonra Türkçe kalsın.
+                        loaded.Language = Localization.Loc.TurkishCode;
+                        SaveSettings(loaded);
+                    }
                     return loaded;
                 }
             }
@@ -82,6 +104,13 @@ public sealed class SettingsService
         var defaultSettings = new AppSettings();
         SaveSettings(defaultSettings);
         return defaultSettings;
+    }
+
+    private static bool HasLanguageKey(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.ValueKind == JsonValueKind.Object &&
+               doc.RootElement.TryGetProperty(nameof(AppSettings.Language), out _);
     }
 
     public void SaveSettings(AppSettings settings)

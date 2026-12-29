@@ -83,7 +83,7 @@ public sealed class SystemActionService : ISystemActionService
         if (OperatingSystem.IsWindows())
         {
             var cleanReason = reason.Replace("\"", "'");
-            var args = $"/s /t {countdownSeconds} /c \"{cleanReason} (İptal etmek için Akıncı üzerinden İptal Et'e tıklayın)\"";
+            var args = $"/s /t {countdownSeconds} /c \"{cleanReason}\"";
             if (RunProcess("shutdown.exe", args))
             {
                 _hasPendingShutdown = true;

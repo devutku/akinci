@@ -87,7 +87,7 @@ public sealed class HttpMetadataService : IHttpMetadataService
                     var fileName = ExtractFileName(response, url);
                     var etag = response.Headers.ETag?.Tag;
                     var contentType = response.Content.Headers.ContentType?.MediaType;
-                    return new FileMetadataDto(totalBytes, supportsRange, fileName, etag, contentType);
+                    return new FileMetadataDto(totalBytes, supportsRange, fileName, etag, contentType, response.Content.Headers.LastModified);
                 }
             }
         }
@@ -111,7 +111,7 @@ public sealed class HttpMetadataService : IHttpMetadataService
         var tag = getResponse.Headers.ETag?.Tag;
         var type = getResponse.Content.Headers.ContentType?.MediaType;
 
-        return new FileMetadataDto(length, canRange, name, tag, type);
+        return new FileMetadataDto(length, canRange, name, tag, type, getResponse.Content.Headers.LastModified);
     }
 
     private static FileMetadataDto ExtractMetadata(HttpResponseMessage response, DownloadUrl url)
@@ -122,7 +122,7 @@ public sealed class HttpMetadataService : IHttpMetadataService
         var etag = response.Headers.ETag?.Tag;
         var contentType = response.Content.Headers.ContentType?.MediaType;
 
-        return new FileMetadataDto(contentLength, supportsRange, fileName, etag, contentType);
+        return new FileMetadataDto(contentLength, supportsRange, fileName, etag, contentType, response.Content.Headers.LastModified);
     }
 
     private static string? ExtractFileName(HttpResponseMessage response, DownloadUrl url)

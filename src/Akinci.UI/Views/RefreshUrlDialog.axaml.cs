@@ -1,3 +1,4 @@
+using Akinci.UI.Localization;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -11,6 +12,7 @@ public partial class RefreshUrlDialog : Window
     public RefreshUrlDialog()
     {
         InitializeComponent();
+        DialogPlacement.KeepOnScreen(this);
         _currentUrl = string.Empty;
     }
 
@@ -18,7 +20,7 @@ public partial class RefreshUrlDialog : Window
     public RefreshUrlDialog(string fileName, string currentUrl, string downloaded) : this()
     {
         _currentUrl = currentUrl ?? string.Empty;
-        TxtExplanation.Text = $"Aynı dosyanın yeni bağlantısını yapıştır. İnen {downloaded} korunur, indirme kaldığı yerden sürer.";
+        TxtExplanation.Text = Strings.RefreshExplanation(downloaded);
 
         var txtFileName = this.FindControl<TextBlock>("TxtFileName");
         if (txtFileName != null)
@@ -95,20 +97,20 @@ public partial class RefreshUrlDialog : Window
 
         if (string.IsNullOrWhiteSpace(newUrl))
         {
-            ShowError(txtError, "Yeni bağlantıyı yapıştır.");
+            ShowError(txtError, Strings.NewLinkMissing);
             return;
         }
 
         if (!Uri.TryCreate(newUrl, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeFtp))
         {
-            ShowError(txtError, "http, https ya da ftp ile başlayan tek bir bağlantı yapıştır.");
+            ShowError(txtError, Strings.NewLinkInvalid);
             return;
         }
 
         if (string.Equals(newUrl, _currentUrl, StringComparison.OrdinalIgnoreCase))
         {
-            ShowError(txtError, "Bu, eski bağlantının aynısı. Siteden yeni bir bağlantı al.");
+            ShowError(txtError, Strings.NewLinkSame);
             return;
         }
 

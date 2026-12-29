@@ -8,4 +8,14 @@ public sealed record FileMetadataDto(
     bool SupportsRangeRequests,
     string? SuggestedFileName,
     string? ETag,
-    string? ContentType);
+    string? ContentType,
+    DateTimeOffset? LastModified = null)
+{
+    /// <summary>
+    /// Sunucu bu dosya yerine bir web sayfası mı veriyor? Süresi dolan bağlantılar çoğu sitede hata kodu değil,
+    /// giriş sayfası döndürür; bu yanıt dosyanın değiştiği anlamına gelmez.
+    /// </summary>
+    public bool IsWebPageInsteadOf(string filePath) =>
+        ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true &&
+        Path.GetExtension(filePath).ToLowerInvariant() is not (".html" or ".htm" or ".xhtml");
+}

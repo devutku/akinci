@@ -1,3 +1,4 @@
+using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Avalonia;
 using Avalonia.Input;
@@ -79,11 +80,15 @@ public sealed class SpeedGraph : FacetControl
         var points = Points();
         if (Hovered(points) is { } point)
         {
-            Caption = (point.Ago == 0 ? "Şu an " : $"{point.Ago} sn önce ") + DisplayFormat.Rate(point.Speed);
+            Caption = point.Ago == 0
+                ? Strings.GraphNow(DisplayFormat.Rate(point.Speed))
+                : Strings.GraphSecondsAgo(point.Ago, DisplayFormat.Rate(point.Speed));
         }
         else
         {
-            Caption = points.Count == 0 ? "Son 1 dakika" : $"Son 1 dakika, en çok {DisplayFormat.Rate(Samples!.Max())}";
+            Caption = points.Count == 0
+                ? Strings.GraphLastMinute
+                : Strings.GraphLastMinutePeak(DisplayFormat.Rate(Samples!.Max()));
         }
     }
 

@@ -40,17 +40,23 @@ public sealed class TokenBucketThrottler : IBandwidthThrottler
 
     public async ValueTask ThrottleAsync(int bytes, CancellationToken cancellationToken = default)
     {
-        while (true)
+        long remaining = bytes;
+
+        while (remaining > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Beklerken sınır değişmiş ya da kaldırılmış olabilir
+            // Limit çalışma sırasında değişebilir (ör. 0 = sınırsız yapılırsa hemen çık)
             var limit = LimitBytesPerSecond;
-            if (limit <= 0 || bytes <= 0)
+            if (limit <= 0)
             {
                 return;
             }
 
+            // Kova kapasitesi saniyelik limit kadardır; limitten büyük istekler (128 KB tampon,
+            // tüm HLS segmenti vb.) asla tek seferde karşılanamaz. Bu yüzden isteği en fazla
+            // kova kapasitesi kadar dilimlerle tüketiyoruz.
+            long portion = Math.Min(remaining, limit);
             int delayMs = 0;
 
             lock (_lock)
@@ -64,17 +70,15 @@ public sealed class TokenBucketThrottler : IBandwidthThrottler
                     _lastRefillTicks = now;
                 }
 
-                // Kova en çok bir saniyelik hak tutar. Daha büyük blok dolu kovayla geçer, aşan kısım borç yazılır;
-                // yoksa düşük sınırda blok sonsuza kadar bekler ve indirme donar
-                double required = Math.Min(bytes, limit);
-                if (_availableTokens >= required)
+                if (_availableTokens >= portion)
                 {
-                    _availableTokens -= bytes;
-                    return;
+                    _availableTokens -= portion;
+                    remaining -= portion;
+                    continue;
                 }
 
                 // Yetersiz token: Ne kadar beklemeliyiz?
-                double needed = required - _availableTokens;
+                double needed = portion - _availableTokens;
                 delayMs = (int)Math.Ceiling(needed / limit * 1000.0);
                 delayMs = Math.Clamp(delayMs, 1, 500);
             }

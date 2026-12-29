@@ -40,7 +40,14 @@ public sealed class IpcServerService : IAsyncDisposable
 
         _listener = new HttpListener();
         _listener.Prefixes.Add($"http://127.0.0.1:{IpcPort}/add-download/");
+        _listener.Prefixes.Add($"http://127.0.0.1:{IpcPort}/control/");
     }
+
+    /// <summary>"shutdown" kontrol komutu geldiğinde çağrılır (kurulum programı / <c>Akinci.exe --shutdown</c>).</summary>
+    public Func<Task>? ShutdownRequested { get; set; }
+
+    /// <summary>"activate" kontrol komutu geldiğinde çağrılır (ikinci örnek açılmaya çalışıldığında).</summary>
+    public Action? ActivateRequested { get; set; }
 
     private static string EnsureIpcToken()
     {
@@ -100,19 +107,31 @@ public sealed class IpcServerService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// İsteğin Akıncı'nın kendi eklentisinden gelip gelmediğini döner. Origin başlığını tarayıcı yazar,
+    /// eklentiler değiştiremez; bu yüzden kimliğin tam eşleşmesi yeterlidir.
+    /// </summary>
+    internal static bool IsAkinciExtensionOrigin(string? origin) =>
+        BrowserIntegrationService.AllowedExtensionIds.Any(id =>
+            string.Equals(origin, $"chrome-extension://{id}", StringComparison.OrdinalIgnoreCase));
+
     private async Task ProcessRequestAsync(HttpListenerContext context)
     {
         var request = context.Request;
         var response = context.Response;
 
+        if (request.Url?.AbsolutePath.StartsWith("/control/", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await ProcessControlRequestAsync(request, response);
+            return;
+        }
+
         // 1. Origin Güvenlik Doğrulaması (CSRF & Drive-by Download Koruması)
         var origin = request.Headers["Origin"];
         bool hasOrigin = !string.IsNullOrEmpty(origin);
-        bool isExtensionOrigin = hasOrigin &&
-            (origin!.StartsWith("chrome-extension://", StringComparison.OrdinalIgnoreCase) ||
-             origin.StartsWith("moz-extension://", StringComparison.OrdinalIgnoreCase));
+        bool isExtensionOrigin = IsAkinciExtensionOrigin(origin);
 
-        // Eğer bir web sayfası (http://, https://) yerel porta istek atıyorsa doğrudan reddet
+        // Bir web sayfası veya başka bir eklenti yerel porta istek atıyorsa doğrudan reddet
         if (hasOrigin && !isExtensionOrigin)
         {
             response.StatusCode = (int)HttpStatusCode.Forbidden;
@@ -180,7 +199,7 @@ public sealed class IpcServerService : IAsyncDisposable
                         credentials);
 
                     _notificationService.ShowNotification(
-                        "Tarayıcıdan indirme eklendi",
+                        Localization.Strings.BrowserDownloadAdded,
                         downloadReq.CustomFileName ?? downloadReq.Url,
                         Application.Ports.NotificationType.Success);
 
@@ -203,6 +222,51 @@ public sealed class IpcServerService : IAsyncDisposable
 
         response.StatusCode = (int)HttpStatusCode.NotFound;
         response.Close();
+    }
+
+    /// <summary>
+    /// Yerel kontrol komutları (/control/shutdown/, /control/activate/).
+    /// Yalnızca tarayıcı dışı ve ipc.token ile doğrulanmış POST istekleri kabul edilir;
+    /// tarayıcı eklentileri dahil Origin başlığı taşıyan her istek reddedilir.
+    /// </summary>
+    private async Task ProcessControlRequestAsync(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        var providedToken = request.Headers["X-Akinci-Token"];
+        bool isTokenValid = !string.IsNullOrEmpty(_ipcToken) &&
+                            string.Equals(providedToken, _ipcToken, StringComparison.Ordinal);
+
+        if (request.HttpMethod != "POST" ||
+            !string.IsNullOrEmpty(request.Headers["Origin"]) ||
+            !isTokenValid)
+        {
+            response.StatusCode = (int)HttpStatusCode.Forbidden;
+            response.Close();
+            return;
+        }
+
+        var command = request.Url!.AbsolutePath["/control/".Length..].Trim('/').ToLowerInvariant();
+        switch (command)
+        {
+            case "shutdown":
+                response.StatusCode = (int)HttpStatusCode.OK;
+                response.Close();
+                if (ShutdownRequested != null)
+                {
+                    await ShutdownRequested();
+                }
+                return;
+
+            case "activate":
+                response.StatusCode = (int)HttpStatusCode.OK;
+                response.Close();
+                ActivateRequested?.Invoke();
+                return;
+
+            default:
+                response.StatusCode = (int)HttpStatusCode.NotFound;
+                response.Close();
+                return;
+        }
     }
 
     public async ValueTask DisposeAsync()

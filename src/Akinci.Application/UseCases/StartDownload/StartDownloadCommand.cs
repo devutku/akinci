@@ -23,6 +23,7 @@ public sealed class StartDownloadCommandHandler
     private readonly IFileHashCalculator? _hashCalculator;
     private readonly IFileSecurityScanner? _securityScanner;
     private readonly IBandwidthThrottler? _throttler;
+    private readonly IHttpMetadataService? _metadataService;
 
     public StartDownloadCommandHandler(
         IDownloadRepository repository,
@@ -30,7 +31,8 @@ public sealed class StartDownloadCommandHandler
         IFileStorageService fileStorage,
         IFileHashCalculator? hashCalculator = null,
         IFileSecurityScanner? securityScanner = null,
-        IBandwidthThrottler? throttler = null)
+        IBandwidthThrottler? throttler = null,
+        IHttpMetadataService? metadataService = null)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _chunkDownloader = chunkDownloader ?? throw new ArgumentNullException(nameof(chunkDownloader));
@@ -38,6 +40,7 @@ public sealed class StartDownloadCommandHandler
         _hashCalculator = hashCalculator;
         _securityScanner = securityScanner;
         _throttler = throttler;
+        _metadataService = metadataService;
     }
 
     public async Task HandleAsync(StartDownloadCommand command, CancellationToken cancellationToken = default)
@@ -108,6 +111,9 @@ public sealed class StartDownloadCommandHandler
         {
             // Silinmiş dosyaya kaldığı yerden devam etmek, başı boş bozuk bir dosya üretirdi
             EnsureFileExists();
+
+            await StartOverIfRemoteFileChangedAsync(task, cancellationToken);
+            lastReportedBytes = task.DownloadedBytes;
 
             var unfinishedChunks = task.Chunks.Where(c => !c.IsCompleted).ToList();
 
@@ -212,6 +218,12 @@ public sealed class StartDownloadCommandHandler
             cancellationToken.ThrowIfCancellationRequested();
             EnsureFileExists();
 
+            // Boyutu bilinmeyen akışlarda önceki denemeden kalan fazlalık dosya sonunda kalmasın
+            if (task.TotalBytes is null or <= 0)
+            {
+                await _fileStorage.PreAllocateAsync(task.DestinationFilePath, task.Chunks.Max(c => c.CurrentOffset), cancellationToken);
+            }
+
             // 1. Worker'lar bittiğinde dosya tanıtıcısını (handle) HEMEN KAPAT.
             // Bu sayede Windows ve harici programlar (WinRAR, 7-Zip, oynatıcılar) dosyaya derhal erişebilir.
             _fileStorage.FinishFile(task.DestinationFilePath);
@@ -257,5 +269,48 @@ public sealed class StartDownloadCommandHandler
             // İndirme nasıl sonlanırsa sonlansın dosya tanıtıcısının açık kalmamasını garanti et
             _fileStorage.CloseHandle(task.DestinationFilePath);
         }
+    }
+
+    /// <summary>
+    /// Yarım kalmış bir indirme sürdürülürken dosya sunucuda değişmişse eski ve yeni içerik karışmasın diye
+    /// görevi baştan başlatır. Sunucu sorgulanamazsa kaldığı yerden devam edilir; asıl hata parça isteğinde görülür.
+    /// </summary>
+    private async Task StartOverIfRemoteFileChangedAsync(DownloadTask task, CancellationToken cancellationToken)
+    {
+        if (_metadataService == null || task.DownloadedBytes == 0 || task.Url.IsHls)
+        {
+            return;
+        }
+
+        FileMetadataDto metadata;
+        try
+        {
+            metadata = await _metadataService.GetMetadataAsync(task.Url, task.Credentials, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (metadata.IsWebPageInsteadOf(task.DestinationFilePath))
+        {
+            return;
+        }
+
+        if (!task.IsRemoteFileChanged(metadata.ContentLength, metadata.ETag, metadata.LastModified))
+        {
+            // Bağlantısı yenilenen ya da eski sürümde eklenen indirmenin dosya sürümü henüz bilinmiyor
+            if (task.ETag == null && task.LastModified == null)
+            {
+                task.SetRemoteVersion(metadata.ETag, metadata.LastModified);
+            }
+
+            return;
+        }
+
+        task.StartOver(metadata.ContentLength, metadata.SupportsRangeRequests, metadata.ETag, metadata.LastModified, task.Chunks.Count);
+        task.Start();
+        await _fileStorage.PreAllocateAsync(task.DestinationFilePath, Math.Max(0, metadata.ContentLength ?? 0), cancellationToken);
+        await _repository.UpdateAsync(task, cancellationToken);
     }
 }

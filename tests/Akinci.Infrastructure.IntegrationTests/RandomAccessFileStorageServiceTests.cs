@@ -97,4 +97,30 @@ public class RandomAccessFileStorageServiceTests : IDisposable
             }
         }
     }
+
+    [Fact]
+    public async Task PreAllocatedFile_IsSparseOnWindows_SoFarWritesDoNotFillTheGap()
+    {
+        var dir = Directory.CreateTempSubdirectory("Akinci_Sparse_");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "buyuk.bin");
+            using (var storage = new RandomAccessFileStorageService())
+            {
+                await storage.PreAllocateAsync(path, 1_000_000);
+                await storage.WriteAtAsync(path, 999_999, new byte[] { 7 });
+            }
+
+            Assert.Equal(1_000_000, new FileInfo(path).Length);
+            Assert.Equal(7, (await File.ReadAllBytesAsync(path))[^1]);
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.True(File.GetAttributes(path).HasFlag(FileAttributes.SparseFile));
+            }
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
 }

@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Akinci.UI.Localization"
         x:Class="Akinci.UI.Views.DeleteDownloadDialog"
-        Title="İndirmeyi sil"
+        Title="{x:Static l:Strings.DeleteDialogTitle}"
         Icon="/Assets/akinci.ico"
         Width="500"
         SizeToContent="Height"
@@ -12,9 +13,9 @@
         <TextBlock x:Name="TxtFileName" Classes="strong" FontSize="15" TextWrapping="Wrap" />
         <TextBlock x:Name="TxtExplanation" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
-            <Button Classes="btn quiet" Content="Vazgeç" Click="OnCancelClick" IsCancel="True" />
-            <Button Classes="btn bad" Content="Dosyayı da sil" Click="OnDeleteFileAndListClick" />
-            <Button x:Name="BtnRemove" Classes="btn" Content="Listeden kaldır" Click="OnRemoveFromListClick" IsDefault="True" />
+            <Button Classes="btn quiet" Content="{x:Static l:Strings.Cancel}" Click="OnCancelClick" IsCancel="True" />
+            <Button Classes="btn bad" Content="{x:Static l:Strings.DeleteFileToo}" Click="OnDeleteFileAndListClick" />
+            <Button x:Name="BtnRemove" Classes="btn" Content="{x:Static l:Strings.RemoveFromList}" Click="OnRemoveFromListClick" IsDefault="True" />
         </StackPanel>
     </StackPanel>
 </Window>

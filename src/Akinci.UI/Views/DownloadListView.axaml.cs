@@ -1,4 +1,5 @@
 using Akinci.UI.Controls;
+using Akinci.UI.Localization;
 using Akinci.UI.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
@@ -116,20 +117,20 @@ public partial class DownloadListView : UserControl
             menu.Items.Add(entry);
         }
 
-        if (item.CanOpen) Add("IconFile", "Aç", item.OpenFileCommand);
-        if (item.CanPause) Add("IconPause", "Duraklat", item.PauseCommand, filled: true);
-        if (item.CanResume) Add("IconPlay", item.IsQueued ? "Şimdi başlat" : item.IsFailed ? "Yeniden dene" : "Devam et", item.ResumeCommand, filled: true);
-        Add("IconFolder", "Klasörde göster", item.OpenFolderCommand);
+        if (item.CanOpen) Add("IconFile", Strings.OpenFile, item.OpenFileCommand);
+        if (item.CanPause) Add("IconPause", Strings.Pause, item.PauseCommand, filled: true);
+        if (item.CanResume) Add("IconPlay", item.IsQueued ? Strings.StartNow : item.IsFailed ? Strings.Retry : Strings.Resume, item.ResumeCommand, filled: true);
+        Add("IconFolder", Strings.ShowInFolder, item.OpenFolderCommand);
         menu.Items.Add(new Separator());
 
-        Add("IconCopy", "İndirme adresini kopyala", item.CopyUrlCommand);
-        if (!item.IsCompleted) Add("IconLink", "Bağlantıyı yenile…", item.RefreshUrlCommand);
-        if (item.HasSha256) Add("IconHash", "SHA-256 kopyala", item.CopySha256Command);
-        if (item.HasReport) Add("IconShield", "Güvenlik raporunu aç", item.OpenSecurityReportCommand);
-        Add("IconRestart", "Baştan indir", item.RestartCommand);
+        Add("IconCopy", Strings.CopyUrl, item.CopyUrlCommand);
+        if (!item.IsCompleted) Add("IconLink", Strings.RefreshLinkMenu, item.RefreshUrlCommand);
+        if (item.HasSha256) Add("IconHash", Strings.CopySha256, item.CopySha256Command);
+        if (item.HasReport) Add("IconShield", Strings.OpenSecurityReport, item.OpenSecurityReportCommand);
+        Add("IconRestart", Strings.Restart, item.RestartCommand);
         menu.Items.Add(new Separator());
 
-        Add("IconTrash", "Sil…", item.DeleteCommand, danger: true);
+        Add("IconTrash", Strings.DeleteMenu, item.DeleteCommand, danger: true);
 
         menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
         menu.ShowAt(anchor, showAtPointer: atPointer);

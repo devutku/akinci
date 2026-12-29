@@ -1,9 +1,10 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Akinci.UI.Localization"
         xmlns:vm="using:Akinci.UI.ViewModels"
         x:Class="Akinci.UI.Views.SettingsDialog"
         x:DataType="vm:SettingsDialogViewModel"
-        Title="Ayarlar"
+        Title="{x:Static l:Strings.Settings}"
         Icon="/Assets/akinci.ico"
         Width="560" MaxHeight="720"
         SizeToContent="Height"
@@ -11,80 +12,90 @@
         CanResize="False">
 
     <DockPanel>
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="24,14,24,22">
-            <Button Classes="btn quiet" Content="Vazgeç" Click="OnCancelClick" IsCancel="True" />
-            <Button Classes="btn gold" Content="Kaydet" Click="OnSaveClick" IsDefault="True" />
-        </StackPanel>
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="24,14,24,22">
+            <TextBlock x:Name="TxtVersion" Classes="muted small" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="btn quiet" Content="{x:Static l:Strings.Cancel}" Click="OnCancelClick" IsCancel="True" />
+            <Button Grid.Column="2" Classes="btn gold" Content="{x:Static l:Strings.Save}" Click="OnSaveClick" IsDefault="True" />
+        </Grid>
 
         <ScrollViewer>
             <StackPanel Margin="24,20,24,4" Spacing="12">
 
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="{x:Static l:Strings.LanguageLabel}" />
+                        <TextBlock Classes="help" Text="{x:Static l:Strings.LanguageRestartHint}" IsVisible="{Binding IsLanguageChanged}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" Width="170" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
+                              DisplayMemberBinding="{Binding DisplayName, x:DataType=vm:LanguageOption}" AutomationProperties.Name="{x:Static l:Strings.LanguageLabel}" />
+                </Grid>
+
                 <StackPanel Classes="field">
-                    <TextBlock Classes="strong" Text="İndirme klasörü" />
+                    <TextBlock Classes="strong" Text="{x:Static l:Strings.DefaultFolderLabel}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox Text="{Binding DefaultDirectory}" AutomationProperties.Name="İndirme klasörü" />
-                        <Button Grid.Column="1" Classes="btn" Height="36" Content="Seç…" Click="OnBrowseFolderClick" />
+                        <TextBox Text="{Binding DefaultDirectory}" AutomationProperties.Name="{x:Static l:Strings.DefaultFolderLabel}" />
+                        <Button Grid.Column="1" Classes="btn" Height="36" Content="{x:Static l:Strings.Browse}" Click="OnBrowseFolderClick" />
                     </Grid>
                 </StackPanel>
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                     <StackPanel>
-                        <TextBlock Classes="strong" Text="Dosya başına bağlantı" />
-                        <TextBlock Classes="help" Text="Yeni indirmeler bu sayıyla başlar, en çok 32." />
+                        <TextBlock Classes="strong" Text="{x:Static l:Strings.DefaultConnectionsLabel}" />
+                        <TextBlock Classes="help" Text="{x:Static l:Strings.DefaultConnectionsHelp}" />
                     </StackPanel>
-                    <NumericUpDown Grid.Column="1" Width="120" Minimum="1" Maximum="32" FormatString="0" Value="{Binding DefaultConnections}" AutomationProperties.Name="Dosya başına bağlantı" />
+                    <NumericUpDown Grid.Column="1" Width="120" Minimum="1" Maximum="32" FormatString="0" Value="{Binding DefaultConnections}" AutomationProperties.Name="{x:Static l:Strings.DefaultConnectionsLabel}" />
                 </Grid>
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                     <StackPanel>
-                        <TextBlock Classes="strong" Text="Aynı anda inen dosya" />
-                        <TextBlock Classes="help" Text="Fazlası sırada bekler. 0 yazarsan sınır olmaz." />
+                        <TextBlock Classes="strong" Text="{x:Static l:Strings.MaxConcurrentLabel}" />
+                        <TextBlock Classes="help" Text="{x:Static l:Strings.MaxConcurrentHelp}" />
                     </StackPanel>
-                    <NumericUpDown Grid.Column="1" Width="120" Minimum="0" Maximum="100" FormatString="0" Value="{Binding MaxConcurrentDownloads}" AutomationProperties.Name="Aynı anda inen dosya" />
+                    <NumericUpDown Grid.Column="1" Width="120" Minimum="0" Maximum="100" FormatString="0" Value="{Binding MaxConcurrentDownloads}" AutomationProperties.Name="{x:Static l:Strings.MaxConcurrentLabel}" />
                 </Grid>
 
                 <Border Height="1" Background="{DynamicResource LineBrush}" />
-                <TextBlock Classes="strong" FontSize="15" Text="Bilgisayar" AutomationProperties.HeadingLevel="2" />
+                <TextBlock Classes="strong" FontSize="15" Text="{x:Static l:Strings.SectionComputer}" AutomationProperties.HeadingLevel="2" />
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                     <StackPanel>
-                        <TextBlock Classes="strong" Text="İndirirken uyuma" />
-                        <TextBlock Classes="help" Text="İndirmeler sürerken bilgisayar uyku moduna geçmez." />
+                        <TextBlock Classes="strong" Text="{x:Static l:Strings.PreventSleepLabel}" />
+                        <TextBlock Classes="help" Text="{x:Static l:Strings.PreventSleepHelp}" />
                     </StackPanel>
-                    <CheckBox Grid.Column="1" MinWidth="0" IsChecked="{Binding PreventSleepWhileDownloading}" AutomationProperties.Name="İndirirken uyuma" />
+                    <CheckBox Grid.Column="1" MinWidth="0" IsChecked="{Binding PreventSleepWhileDownloading}" AutomationProperties.Name="{x:Static l:Strings.PreventSleepLabel}" />
                 </Grid>
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                     <StackPanel>
-                        <TextBlock Classes="strong" Text="İnternet gelince devam et" />
-                        <TextBlock Classes="help" Text="Bağlantı koptuğunda duran indirmeler kendiliğinden sürer." />
+                        <TextBlock Classes="strong" Text="{x:Static l:Strings.AutoResumeLabel}" />
+                        <TextBlock Classes="help" Text="{x:Static l:Strings.AutoResumeHelp}" />
                     </StackPanel>
-                    <CheckBox Grid.Column="1" MinWidth="0" IsChecked="{Binding AutoResumeOnReconnect}" AutomationProperties.Name="İnternet gelince devam et" />
+                    <CheckBox Grid.Column="1" MinWidth="0" IsChecked="{Binding AutoResumeOnReconnect}" AutomationProperties.Name="{x:Static l:Strings.AutoResumeLabel}" />
                 </Grid>
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                     <StackPanel>
-                        <TextBlock Classes="strong" Text="Kopyalanan bağlantıyı yakala" />
-                        <TextBlock Classes="help" Text="Yalnızca Akıncı açık ve öndeyken panoya bakar." />
+                        <TextBlock Classes="strong" Text="{x:Static l:Strings.ClipboardLabel}" />
+                        <TextBlock Classes="help" Text="{x:Static l:Strings.ClipboardHelp}" />
                     </StackPanel>
-                    <CheckBox Grid.Column="1" MinWidth="0" IsChecked="{Binding EnableClipboardMonitor}" AutomationProperties.Name="Kopyalanan bağlantıyı yakala" />
+                    <CheckBox Grid.Column="1" MinWidth="0" IsChecked="{Binding EnableClipboardMonitor}" AutomationProperties.Name="{x:Static l:Strings.ClipboardLabel}" />
                 </Grid>
 
                 <Border Height="1" Background="{DynamicResource LineBrush}" />
-                <TextBlock Classes="strong" FontSize="15" Text="Güvenlik ve tarayıcı" AutomationProperties.HeadingLevel="2" />
+                <TextBlock Classes="strong" FontSize="15" Text="{x:Static l:Strings.SectionSecurity}" AutomationProperties.HeadingLevel="2" />
 
                 <StackPanel Classes="field">
-                    <TextBlock Classes="strong" Text="VirusTotal API anahtarı" />
-                    <TextBox Text="{Binding VirusTotalApiKey}" PasswordChar="●" PlaceholderText="64 karakter" AutomationProperties.Name="VirusTotal API anahtarı" />
-                    <TextBlock Classes="help" Text="İnen dosyalar 70 kadar antivirüsle taranır. Boş bırakırsan tarama yapılmaz. Değişiklik, Akıncı yeniden açılınca geçerli olur." />
+                    <TextBlock Classes="strong" Text="{x:Static l:Strings.VirusTotalLabel}" />
+                    <TextBox Text="{Binding VirusTotalApiKey}" PasswordChar="●" PlaceholderText="{x:Static l:Strings.VirusTotalPlaceholder}" AutomationProperties.Name="{x:Static l:Strings.VirusTotalLabel}" />
+                    <TextBlock Classes="help" Text="{x:Static l:Strings.VirusTotalHelp}" />
                 </StackPanel>
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                     <StackPanel>
-                        <TextBlock Classes="strong" Text="Chrome ve Edge eklentisi" />
-                        <TextBlock Classes="help" Text="Tarayıcıdaki indirmeleri Akıncı'ya aktarır." />
+                        <TextBlock Classes="strong" Text="{x:Static l:Strings.ExtensionLabel}" />
+                        <TextBlock Classes="help" Text="{x:Static l:Strings.ExtensionHelp}" />
                     </StackPanel>
-                    <Button Grid.Column="1" Classes="btn" Content="Eklentiyi kur" Click="OnInstallExtensionClick" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="btn" Content="{x:Static l:Strings.InstallExtension}" Click="OnInstallExtensionClick" VerticalAlignment="Center" />
                 </Grid>
             </StackPanel>
         </ScrollViewer>

@@ -1,5 +1,6 @@
 using Akinci.Application.Ports;
 using Akinci.Domain.Enums;
+using Akinci.UI.Localization;
 using Akinci.UI.ViewModels;
 using Avalonia.Threading;
 
@@ -108,8 +109,8 @@ public sealed class DownloadSchedulerService : IDisposable
                     {
                         await _mainViewModel.ResumeAllAsync();
                         _notificationService?.ShowNotification(
-                            "Zamanlayıcı indirmeleri başlattı",
-                            $"Başlangıç saati {settings.SchedulerStartTime.Replace(':', '.')}.",
+                            Strings.ScheduleStarted,
+                            Strings.ScheduleStartedAt(DisplayFormat.Time(settings.SchedulerStartTime)),
                             NotificationType.Information);
                     }
                 }
@@ -125,8 +126,8 @@ public sealed class DownloadSchedulerService : IDisposable
                     {
                         await _mainViewModel.PauseAllAsync();
                         _notificationService?.ShowNotification(
-                            "Zamanlayıcı indirmeleri duraklattı",
-                            $"Bitiş saati {settings.SchedulerStopTime.Replace(':', '.')}.",
+                            Strings.SchedulePaused,
+                            Strings.SchedulePausedAt(DisplayFormat.Time(settings.SchedulerStopTime)),
                             NotificationType.Information);
                     }
                 }
@@ -145,20 +146,20 @@ public sealed class DownloadSchedulerService : IDisposable
                 _completionActionTriggered = true;
                 _hadActiveDownloads = false;
 
-                string actionName = settings.OnCompletionAction switch
+                string nextStep = settings.OnCompletionAction switch
                 {
-                    PostDownloadAction.Shutdown => "Bilgisayar kapatılacak",
-                    PostDownloadAction.Sleep => "Bilgisayar uykuya alınacak",
-                    PostDownloadAction.ExitApplication => "Akıncı kapatılacak",
+                    PostDownloadAction.Shutdown => Strings.AllFinishedShutdown,
+                    PostDownloadAction.Sleep => Strings.AllFinishedSleep,
+                    PostDownloadAction.ExitApplication => Strings.AllFinishedExit,
                     _ => ""
                 };
 
                 _notificationService?.ShowNotification(
-                    "İndirmeler bitti",
-                    $"{actionName}.",
+                    Strings.AllFinished,
+                    nextStep,
                     NotificationType.Warning);
 
-                await _systemAction.ExecuteActionAsync(settings.OnCompletionAction, "Akıncı tüm indirmeleri tamamladı.", MainWindowViewModel.ShutdownCountdownSeconds);
+                await _systemAction.ExecuteActionAsync(settings.OnCompletionAction, Strings.ShutdownReason, MainWindowViewModel.ShutdownCountdownSeconds);
             }
         }
     }

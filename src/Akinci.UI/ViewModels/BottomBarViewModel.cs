@@ -1,5 +1,6 @@
 using Akinci.Application.Ports;
 using Akinci.Domain.Enums;
+using Akinci.UI.Localization;
 using Akinci.UI.Services;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -54,11 +55,8 @@ public partial class BottomBarViewModel : ObservableObject
 
     public IReadOnlyList<ChoiceViewModel> SpeedLimits { get; } =
     [
-        new("Sınır yok", 0),
-        new("1 MB/sn", Megabyte),
-        new("2 MB/sn", 2 * Megabyte),
-        new("5 MB/sn", 5 * Megabyte),
-        new("10 MB/sn", 10 * Megabyte)
+        new(Strings.NoLimit, 0),
+        .. new[] { 1, 2, 5, 10 }.Select(megabytes => new ChoiceViewModel(DisplayFormat.RateLimit(megabytes * Megabyte), megabytes * Megabyte))
     ];
 
     public string SpeedLimitText => DisplayFormat.RateLimit(Settings.SpeedLimitBytesPerSecond);
@@ -79,7 +77,7 @@ public partial class BottomBarViewModel : ObservableObject
     {
         if (!long.TryParse(CustomLimit.Trim(), out long kilobytes) || kilobytes is <= 0 or > 100_000_000)
         {
-            CustomLimitError = "Tam sayı yaz, örneğin 750";
+            CustomLimitError = Strings.CustomLimitError;
             return false;
         }
 
@@ -97,7 +95,7 @@ public partial class BottomBarViewModel : ObservableObject
 
     // --- Zamanlayıcı ---
 
-    public string ScheduleText => ScheduleEnabled ? $"{ScheduleStart}–{ScheduleStop}" : "Kapalı";
+    public string ScheduleText => ScheduleEnabled ? $"{ScheduleStart}–{ScheduleStop}" : Strings.ScheduleOff;
 
     public bool ScheduleEnabled
     {
@@ -111,20 +109,18 @@ public partial class BottomBarViewModel : ObservableObject
         set { Settings.SchedulerStopDownloadsOnTime = value; Save(); }
     }
 
-    /// <summary>24 saatlik, noktalı yazılır (02.00). Okunamayan değer yazılırsa eskisi kalır.</summary>
+    /// <summary>24 saatlik; hem 02.00 hem 02:00 okunur. Okunamayan değer yazılırsa eskisi kalır.</summary>
     public string ScheduleStart
     {
-        get => ShowTime(Settings.SchedulerStartTime);
+        get => DisplayFormat.Time(Settings.SchedulerStartTime);
         set { Settings.SchedulerStartTime = ReadTime(value) ?? Settings.SchedulerStartTime; Save(); }
     }
 
     public string ScheduleStop
     {
-        get => ShowTime(Settings.SchedulerStopTime);
+        get => DisplayFormat.Time(Settings.SchedulerStopTime);
         set { Settings.SchedulerStopTime = ReadTime(value) ?? Settings.SchedulerStopTime; Save(); }
     }
-
-    private static string ShowTime(string? stored) => (stored ?? "").Replace(':', '.');
 
     private static string? ReadTime(string? text)
     {
@@ -137,10 +133,10 @@ public partial class BottomBarViewModel : ObservableObject
 
     public IReadOnlyList<ChoiceViewModel> CompletionActions { get; } =
     [
-        new("Hiçbir şey yapma", (long)PostDownloadAction.None),
-        new("Bilgisayarı kapat", (long)PostDownloadAction.Shutdown),
-        new("Uyku moduna al", (long)PostDownloadAction.Sleep),
-        new("Akıncı'yı kapat", (long)PostDownloadAction.ExitApplication)
+        new(Strings.CompletionNothing, (long)PostDownloadAction.None),
+        new(Strings.CompletionShutdown, (long)PostDownloadAction.Shutdown),
+        new(Strings.CompletionSleep, (long)PostDownloadAction.Sleep),
+        new(Strings.CompletionExit, (long)PostDownloadAction.ExitApplication)
     ];
 
     public string CompletionText => CompletionActions.First(a => a.Value == (long)Settings.OnCompletionAction).Label;
@@ -156,7 +152,7 @@ public partial class BottomBarViewModel : ObservableObject
 
     public bool IsDark => Settings.Theme != AppSettings.LightTheme;
     public bool IsLight => !IsDark;
-    public string ThemeHint => IsDark ? "Açık temaya geç" : "Koyu temaya geç";
+    public string ThemeHint => IsDark ? Strings.SwitchToLight : Strings.SwitchToDark;
 
     [RelayCommand]
     private void ToggleTheme()

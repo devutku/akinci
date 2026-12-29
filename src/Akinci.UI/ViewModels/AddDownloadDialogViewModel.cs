@@ -1,4 +1,5 @@
 using Akinci.Domain.ValueObjects;
+using Akinci.UI.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Akinci.UI.ViewModels;
@@ -12,7 +13,7 @@ public partial class AddDownloadDialogViewModel : ObservableObject
     private int _detectedUrlCount;
 
     [ObservableProperty]
-    private string _submitButtonText = "İndir";
+    private string _submitButtonText = Strings.StartDownload;
 
     /// <summary>Birden çok bağlantıda ilk üç dosyanın adı ve kalanların sayısı.</summary>
     [ObservableProperty]
@@ -41,7 +42,7 @@ public partial class AddDownloadDialogViewModel : ObservableObject
     private string? _customFileName;
 
     [ObservableProperty]
-    private string _selectedAuthType = "Yok";
+    private string _selectedAuthType = Strings.AuthNone;
 
     [ObservableProperty]
     private string? _userName;
@@ -55,9 +56,9 @@ public partial class AddDownloadDialogViewModel : ObservableObject
     [ObservableProperty]
     private bool _useDefaultCredentials;
 
-    public string[] AvailableAuthTypes { get; } = ["Yok", "Basic", "NTLM", "Kerberos", "Negotiate"];
+    public string[] AvailableAuthTypes { get; } = [Strings.AuthNone, "Basic", "NTLM", "Kerberos", "Negotiate"];
 
-    public bool IsAuthRequired => SelectedAuthType != "Yok";
+    public bool IsAuthRequired => SelectedAuthType != Strings.AuthNone;
     public bool IsWindowsAuth => SelectedAuthType is "NTLM" or "Kerberos" or "Negotiate";
     public bool ShowAccountFields => IsAuthRequired && !(IsWindowsAuth && UseDefaultCredentials);
     public bool ShowDomainField => IsWindowsAuth && !UseDefaultCredentials;
@@ -76,10 +77,10 @@ public partial class AddDownloadDialogViewModel : ObservableObject
     {
         var urls = GetValidUrls();
         DetectedUrlCount = urls.Count;
-        SubmitButtonText = urls.Count > 1 ? $"{urls.Count} dosyayı indir" : "İndir";
+        SubmitButtonText = urls.Count > 1 ? Strings.StartDownloads(urls.Count) : Strings.StartDownload;
 
         var names = urls.Take(3).Select(u => DownloadUrl.Create(u).GetFileNameFromUrl()).ToList();
-        if (urls.Count > 3) names.Add($"ve {urls.Count - 3} dosya daha");
+        if (urls.Count > 3) names.Add(Strings.AndMoreFiles(urls.Count - 3));
         DetectedFiles = string.Join('\n', names);
 
         UnreadableLine = BatchUrlExpander.Expand(value).FirstOrDefault(line => !IsDownloadable(line)) ?? "";
@@ -119,7 +120,7 @@ public partial class AddDownloadDialogViewModel : ObservableObject
 
     public DownloadCredentials? BuildCredentials()
     {
-        if (SelectedAuthType == "Yok") return null;
+        if (SelectedAuthType == Strings.AuthNone) return null;
 
         if (IsWindowsAuth && UseDefaultCredentials)
         {
