@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="site/assets/screenshot-main.png" alt="Akıncı main window" width="800" />
+  <img src="docs/images/main-en.png" alt="Akıncı main window: two files downloading over 8 connections each, one paused, two completed and checked; the side panel shows the speed of every connection" width="860" />
 </p>
 
 > **Language:** The desktop app is available in English and Turkish. It follows your Windows display language, and you can change it under **Settings → Dil / Language**.
@@ -33,13 +33,15 @@
 **Akıncı** is a free, open-source download manager built on **.NET 10** and **Avalonia**. It splits each file into parallel parts, downloads them over multiple connections at once and stitches them back together. No ads, no telemetry.
 
 - **Multi-connection downloads:** up to 32 parallel parts per file. Connections that finish early take over the remaining work of slower parts.
-- **Resume:** dropped connections are retried automatically. Closing the app pauses and saves running downloads, so they continue where they left off.
+- **Resume:** dropped connections are retried automatically. Quitting pauses and saves running downloads, so they continue where they left off.
 - **VirusTotal check:** when a download finishes, its SHA-256 hash is looked up against 70+ antivirus engines. The file itself is never uploaded.
-- **Browser integration:** a Chrome/Edge extension hands downloads over to Akıncı, adds *"Download with Akıncı"* to the context menu and detects HLS video streams.
+- **Browser integration:** a Chrome/Edge extension hands downloads over to Akıncı, adds *"Akıncı ile İndir"* (download with Akıncı) to the context menu, lists the files on a page and detects HLS video streams. If Akıncı is not running, the browser downloads the file as usual.
 - **Speed limit & queue:** global bandwidth limit and a configurable number of simultaneous downloads.
-- **Schedule:** start and pause downloads at set hours, keep the computer awake while downloading, and shut down, sleep or quit when everything is done.
+- **Schedule:** start and pause downloads at set hours, keep the computer awake while downloading (Windows), and shut down, sleep or quit when everything is done.
 - **Expired links:** paste a new link to the same file and the download continues with the parts you already have.
 - **Batch links:** write `[01-20]` in a link to add a numbered series at once.
+- **Light on memory:** about 40 MB of RAM with the window open and about 5 MB in the system tray (measured on Windows 11 with no active download).
+- **Dark and light theme**, in English and Turkish.
 - **Enterprise networks:** Basic, NTLM, Kerberos and Negotiate (SPNEGO) authentication, plus your Windows sign-in credentials.
 - **Command line:** a separate CLI with a live per-part progress view.
 
@@ -53,7 +55,7 @@ The core of the app (Domain and Application layers) follows **Clean Architecture
 |---|---|
 | **HTTP / HTTPS** | High-performance `SocketsHttpHandler`, Range requests, automatic redirect following |
 | **FTP / FTPS** | Secure transfers via `FluentFTP`, per-part downloads using REST offsets |
-| **HLS** | Live and VOD `.m3u8` streams, including master playlists |
+| **HLS** | Live and VOD `.m3u8` streams, including master playlists, AES-128 encryption and fMP4 segments. DRM-protected streams are not supported |
 
 ### Authentication
 * **Basic**
@@ -68,6 +70,16 @@ The core of the app (Domain and Application layers) follows **Clean Architecture
 
 ### Windows
 
+With [winget](https://learn.microsoft.com/windows/package-manager/winget/):
+
+```powershell
+winget install devutku.Akinci
+```
+
+To update later, run `winget upgrade devutku.Akinci`. A new release can take a while to appear on winget.
+
+Or with the installer:
+
 1. Download `Akinci-Setup-<version>.exe` from the [Releases](https://github.com/devutku/akinci/releases/latest) page and run it.
 2. The installer is not code-signed yet, so Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway**.
 3. Follow the wizard. No administrator rights are needed: Akıncı installs for your user only, under `%LOCALAPPDATA%\Programs\Akinci`. If you have a VirusTotal API key you can enter it in the wizard, or add it later in **Settings**.
@@ -78,7 +90,9 @@ A portable `.zip` is published with every release for those who prefer not to us
 
 ### Linux and macOS
 
-Each release also includes `linux-x64`, `osx-x64` and `osx-arm64` archives (`.tar.gz`). Extract one and run `Akinci.UI/Akinci` (desktop app) or `Akinci.Cli/Akinci-CLI` (command line).
+Each release also includes `linux-x64`, `osx-x64` and `osx-arm64` archives (`.tar.gz`). There is no installer: extract the archive and run `./Akinci` (desktop app) or `./Akinci-CLI` (command line).
+
+Keeping the computer awake while downloading works only on Windows for now.
 
 ### VirusTotal API key
 
@@ -90,7 +104,7 @@ Scanning needs a free [VirusTotal](https://www.virustotal.com/) account. Copy th
 
 The extension is published on the **[Chrome Web Store](https://chromewebstore.google.com/detail/coeeghhijegibfhhodhnjhjffaipckok)** and works in Chrome and Edge:
 
-1. Accept the setup prompt Akıncı shows on first launch (or **Settings → Install Extension**). Akıncı registers the browser bridge and opens the store page.
+1. Accept the setup prompt Akıncı shows on first launch (or choose **Settings → Install extension**). Akıncı registers the browser bridge and opens the store page.
 2. Click **Add to Chrome**. In Edge, first allow *"extensions from other stores"*.
 
 For development, the `src\Akinci.NativeHost\extension` folder can be loaded with **Load unpacked** in developer mode (it uses a fixed development ID).
@@ -161,6 +175,8 @@ Output goes to `dist/`:
 ```bash
 ./publish.sh linux-x64
 ```
+
+Output goes to `dist/linux-x64/`, in the `Akinci.UI`, `Akinci.Cli` and `Akinci.NativeHost` folders.
 
 ---
 
