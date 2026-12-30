@@ -4,6 +4,11 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanmaktadır ve bu proje [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uymaktadır.
 
+## [Yayımlanmamış]
+
+### ⚡ Değiştirilenler ve İyileştirmeler (Changed)
+- **Yeni Program Simgesi:** Görev çubuğu, tepsi, masaüstü ve kurulum programındaki mavi simge yeni arayüzün renklerine geçti. Her boy için ayrı çizim içerdiğinden küçük boylarda bulanık görünmez.
+
 ## [1.2.1] - 2026-12-30
 
 ### ⚡ Değiştirilenler ve İyileştirmeler (Changed)
