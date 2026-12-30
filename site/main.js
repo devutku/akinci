@@ -1,5 +1,5 @@
 // Akıncı tanıtım sitesi: indirme bağlantılarını GitHub'daki en son sürümden günceller.
-// GitHub API'ye ulaşılamazsa HTML'deki sabit (v1.1.0) bağlantılar olduğu gibi kalır.
+// GitHub API'ye ulaşılamazsa HTML'deki sabit (v1.2.1) bağlantılar olduğu gibi kalır.
 (function () {
   'use strict';
 

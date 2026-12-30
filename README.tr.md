@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-v1.2.1-38bdf8.svg" alt="Sürüm 1.2.1" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-v1.2.1-5FA9A6.svg" alt="Sürüm 1.2.1" /></a>
   <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/Core-MIT-green.svg" alt="Çekirdek: MIT" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/UI-GPLv3-orange.svg" alt="Arayüz: GPLv3" /></a>
 </p>
