@@ -4,7 +4,7 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanmaktadır ve bu proje [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uymaktadır.
 
-## [Unreleased]
+## [1.2.1] - 2026-12-30
 
 ### ⚡ Değiştirilenler ve İyileştirmeler (Changed)
 - **Daha Az Bellek:** Pencere açıkken RAM kullanımı yarısının altına iner; pencere tepsiye indiğinde kullanılmayan bellek Windows'a geri verilir.

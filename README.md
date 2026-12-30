@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v1.2.0-38bdf8.svg" alt="Version 1.2.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v1.2.1-38bdf8.svg" alt="Version 1.2.1" /></a>
   <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/Core-MIT-green.svg" alt="Core MIT" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/UI-GPLv3-orange.svg" alt="UI GPLv3" /></a>
 </p>

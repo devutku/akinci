@@ -12,7 +12,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <!-- Sıkıştırılırsa program dosyaları her açılışta belleğe açılır: yaklaşık 28 MB fazla RAM -->
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
   </PropertyGroup>
 
