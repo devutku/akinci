@@ -10,7 +10,8 @@
     <SelfContained>true</SelfContained>
     <AssemblyName>Akinci</AssemblyName>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Sıkıştırılırsa program dosyaları her açılışta belleğe açılır: yaklaşık 28 MB fazla RAM -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <Version>1.2.0</Version>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
   </PropertyGroup>

@@ -4,6 +4,13 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenmektedir.
 
 Biçimlendirme [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına dayanmaktadır ve bu proje [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uymaktadır.
 
+## [Unreleased]
+
+### ⚡ Değiştirilenler ve İyileştirmeler (Changed)
+- **Daha Az Bellek:** Pencere açıkken RAM kullanımı yarısının altına iner; pencere tepsiye indiğinde kullanılmayan bellek Windows'a geri verilir.
+  - Windows'ta arayüzü ekran kartı yerine işlemci çizer.
+  - Program dosyası artık sıkıştırılmaz. `Akinci.exe` diskte daha büyüktür, ama açılışta belleğe açılmaz.
+
 ## [1.2.0] - 2026-12-29
 
 ### ✨ Eklenenler (Added)

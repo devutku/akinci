@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly SettingsService? _settingsService;
     private readonly DesktopNotificationService? _notificationService;
     private ClipboardMonitorService? _clipboardMonitor;
+    private readonly TrayMemoryTrimmer? _memoryTrimmer;
 
     public bool AllowClose { get; set; } = false;
 
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
         _settingsService = settingsService;
         _notificationService = notificationService;
+        _memoryTrimmer = new TrayMemoryTrimmer(this);
 
         if (_settingsService != null)
         {
@@ -72,6 +74,7 @@ public partial class MainWindow : Window
         Closed += (s, e) =>
         {
             _clipboardMonitor?.Dispose();
+            _memoryTrimmer.Dispose();
         };
 
         Details.CloseRequested += (_, _) => viewModel.Selected = null;
