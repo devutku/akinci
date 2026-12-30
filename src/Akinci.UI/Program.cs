@@ -45,6 +45,12 @@ class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            // Ekran kartıyla çizim, sürücüsüyle birlikte en az 30 MB RAM tutuyor; bu arayüz için işlemci yetiyor
+            .With(new Win32PlatformOptions
+            {
+                RenderingMode = [Win32RenderingMode.Software],
+                CompositionMode = [Win32CompositionMode.RedirectionSurface]
+            })
 #if DEBUG
             .WithDeveloperTools()
 #endif
